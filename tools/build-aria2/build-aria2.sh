@@ -68,6 +68,12 @@ for abi in $ABIS; do
   for t in openssl expat zlib cares libssh2 aria2; do
     [ -d "$B/$t" ] || cp -r "$SRC/$t" "$B/$t"
   done
+  # Release tarballs ship generated autotools files; their timestamps can make make
+  # try to re-run aclocal-1.16, which the runner does not have. Touching the outputs
+  # marks them up to date.
+  for f in $(find "$B" -name aclocal.m4 -o -name configure -o -name 'Makefile.in' -o -name 'config.h.in' -o -name 'aclocal.m4' 2>/dev/null); do
+    touch "$f"
+  done
   CC="$TOOLCHAIN/bin/${HOST}${ANDROID_API}-clang"
   CXX="$TOOLCHAIN/bin/${HOST}${ANDROID_API}-clang++"
   export AR="$TOOLCHAIN/bin/llvm-ar" RANLIB="$TOOLCHAIN/bin/llvm-ranlib" STRIP="$TOOLCHAIN/bin/llvm-strip"
