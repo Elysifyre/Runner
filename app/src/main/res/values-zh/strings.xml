@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Runner</string>
+
+    <!-- 下载通知 -->
+    <string name="notif_channel_name">下载</string>
+    <string name="notif_idle_title">Runner</string>
+    <string name="notif_idle_text">没有进行中的下载</string>
+    <string name="notif_downloading_title">正在下载 %1$d 个任务</string>
+    <string name="notif_speed_text">%1$s</string>
+    <string name="notif_action_pause">全部暂停</string>
+    <string name="notif_action_resume">全部开始</string>
+    <string name="notif_action_stop">停止</string>
+</resources>

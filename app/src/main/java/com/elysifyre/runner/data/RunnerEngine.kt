@@ -1,0 +1,43 @@
+package com.elysifyre.runner.data
+
+import android.content.Context
+import com.elysifyre.runner.data.aria2.Aria2ProcessManager
+import com.elysifyre.runner.data.aria2.Aria2RpcClient
+import com.elysifyre.runner.data.repo.DownloadRepository
+
+/**
+ * App-wide holder for the aria2 engine: the process, the RPC client and the
+ * repository. One instance per process; the service and the UI share it so
+ * aria2 is started once.
+ */
+object RunnerEngine {
+    @Volatile private var appContext: Context? = null
+
+    @Volatile private var processCache: Aria2ProcessManager? = null
+
+    @Volatile private var repositoryCache: DownloadRepository? = null
+
+    /** Call once from Application/Activity/Service before using the engine. */
+    fun init(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    private fun requireContext(): Context = appContext ?: error("RunnerEngine.init(context) was not called")
+
+    val processManager: Aria2ProcessManager
+        get() =
+            processCache ?: synchronized(this) {
+                processCache ?: Aria2ProcessManager(requireContext()).also { processCache = it }
+            }
+
+    val repository: DownloadRepository
+        get() =
+            repositoryCache ?: synchronized(this) {
+                repositoryCache ?: DownloadRepository(
+                    Aria2RpcClient(
+                        port = processManager.rpcPort,
+                        secret = processManager.rpcSecret,
+                    ),
+                ).also { repositoryCache = it }
+            }
+}

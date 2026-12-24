@@ -69,4 +69,8 @@ class DownloadRepository(
     fun unpause(gid: String) = client.unpause(gid)
 
     fun remove(gid: String) = client.remove(gid)
+
+    fun pauseAll() = client.pauseAll()
+
+    fun unpauseAll() = client.unpauseAll()
 }

@@ -1,3 +1,13 @@
 <resources>
     <string name="app_name">Runner</string>
+
+    <!-- Download notification -->
+    <string name="notif_channel_name">Downloads</string>
+    <string name="notif_idle_title">Runner</string>
+    <string name="notif_idle_text">No active downloads</string>
+    <string name="notif_downloading_title">Downloading %1$d task(s)</string>
+    <string name="notif_speed_text">%1$s</string>
+    <string name="notif_action_pause">Pause all</string>
+    <string name="notif_action_resume">Resume all</string>
+    <string name="notif_action_stop">Stop</string>
 </resources>
