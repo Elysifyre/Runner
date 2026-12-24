@@ -56,7 +56,12 @@ fun DownloadsScreen(
         actions = {
             if (snapshot.running.isNotEmpty()) {
                 IconButton(
-                    onClick = { scope.launch(Dispatchers.IO) { RunnerEngine.repository.pauseAll() } },
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.pauseAll() }
+                                .onFailure { Log.e(TAG, "pauseAll failed", it) }
+                        }
+                    },
                 ) {
                     Icon(
                         imageVector = COUIIcons.Pause,
@@ -65,7 +70,12 @@ fun DownloadsScreen(
                     )
                 }
                 IconButton(
-                    onClick = { scope.launch(Dispatchers.IO) { RunnerEngine.repository.unpauseAll() } },
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.unpauseAll() }
+                                .onFailure { Log.e(TAG, "unpauseAll failed", it) }
+                        }
+                    },
                 ) {
                     Icon(
                         imageVector = COUIIcons.Play,
@@ -121,9 +131,24 @@ fun DownloadsScreen(
             items(snapshot.running, key = { it.gid }) { task ->
                 DownloadTaskCard(
                     task = task,
-                    onPause = { scope.launch(Dispatchers.IO) { RunnerEngine.repository.pause(task.gid) } },
-                    onResume = { scope.launch(Dispatchers.IO) { RunnerEngine.repository.unpause(task.gid) } },
-                    onRemove = { scope.launch(Dispatchers.IO) { RunnerEngine.repository.remove(task.gid) } },
+                    onPause = {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.pause(task.gid) }
+                                .onFailure { Log.e(TAG, "pause failed for ${task.gid}", it) }
+                        }
+                    },
+                    onResume = {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.unpause(task.gid) }
+                                .onFailure { Log.e(TAG, "unpause failed for ${task.gid}", it) }
+                        }
+                    },
+                    onRemove = {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.remove(task.gid) }
+                                .onFailure { Log.e(TAG, "remove failed for ${task.gid}", it) }
+                        }
+                    },
                 )
             }
         }

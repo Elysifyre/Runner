@@ -85,6 +85,18 @@ class Aria2RpcClient(
 
     fun remove(gid: String): String = call("aria2.remove", { add(gid) }).jsonPrimitive.content
 
+    /**
+     * Removes a finished/error/removed task from aria2's result list.
+     *
+     * `aria2.remove` only accepts ACTIVE/WAITING/PAUSED downloads and answers
+     * HTTP 400 "Active Download not found for GID#…" for a completed one;
+     * `removeDownloadResult` is the call that makes a `complete` task disappear
+     * from `tellStopped`.
+     */
+    fun removeDownloadResult(gid: String) = call("aria2.removeDownloadResult", { add(gid) })
+
+    fun purgeDownloadResult() = call("aria2.purgeDownloadResult")
+
     fun pauseAll() = call("aria2.pauseAll")
 
     fun unpauseAll() = call("aria2.unpauseAll")

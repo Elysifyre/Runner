@@ -70,6 +70,15 @@ class DownloadRepository(
 
     fun remove(gid: String) = client.remove(gid)
 
+    /**
+     * Removes a finished task from the result list.
+     *
+     * A `complete` task is not an active download any more, so `aria2.remove`
+     * fails with "Active Download not found for GID#…"; `removeDownloadResult`
+     * is the call that works for it.
+     */
+    fun removeCompleted(gid: String) = client.removeDownloadResult(gid)
+
     fun pauseAll() = client.pauseAll()
 
     fun unpauseAll() = client.unpauseAll()

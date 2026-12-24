@@ -25,6 +25,15 @@ object MediaStoreExporter {
     ): String? {
         if (!file.isFile) return null
         val resolver = context.contentResolver
+        // MediaStore renames a duplicate DISPLAY_NAME to "name (1).ext", so drop the
+        // previous export of this same file first to keep /Download tidy.
+        runCatching {
+            resolver.delete(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                arrayOf(file.name, "${Environment.DIRECTORY_DOWNLOADS}%"),
+            )
+        }.onFailure { Log.w(TAG, "could not remove previous export of ${file.name}", it) }
         val values =
             ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, file.name)

@@ -66,5 +66,8 @@
 
     <string name="common_ok">确定</string>
     <string name="common_cancel">取消</string>
+
+    <string name="completed_export_done">已将 %s 保存到下载目录</string>
+    <string name="completed_export_failed">保存到下载目录失败</string>
 </resources>
 

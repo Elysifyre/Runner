@@ -72,6 +72,26 @@ class Aria2RpcClientTest {
     }
 
     @Test
+    fun removeDownloadResultSendsTheGidAsAPlainString() {
+        // A completed task is not an active download: aria2.remove would answer
+        // HTTP 400 "Active Download not found for GID#…", so the completed page
+        // must use removeDownloadResult with the gid as one plain string param.
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.removeDownloadResult",
+                params = { add("5a3347c86e478a3d") },
+                options = emptyMap(),
+                secret = secret,
+            )
+        val obj = Aria2RpcClient.JSON.parseToJsonElement(body).jsonObject
+        assertEquals("aria2.removeDownloadResult", (obj["method"] as JsonPrimitive).content)
+        val p = params(body)
+        assertEquals("token:$secret", (p[0] as JsonPrimitive).content)
+        assertEquals("5a3347c86e478a3d", (p[1] as JsonPrimitive).content)
+    }
+
+    @Test
     fun requestCarriesJsonRpcVersionAndId() {
         val body =
             Aria2RpcClient.buildRequest("42", "aria2.getVersion", null, emptyMap(), secret)

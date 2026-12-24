@@ -66,5 +66,8 @@
 
     <string name="common_ok">OK</string>
     <string name="common_cancel">Cancel</string>
+
+    <string name="completed_export_done">Saved %s to Downloads</string>
+    <string name="completed_export_failed">Could not save to Downloads</string>
 </resources>
 
