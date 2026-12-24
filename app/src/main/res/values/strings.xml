@@ -38,6 +38,7 @@
     <string name="completed_title">Completed</string>
     <string name="completed_empty_title">Nothing here yet</string>
     <string name="completed_empty_summary">Finished downloads appear here</string>
+    <string name="completed_action_export">Save to Downloads</string>
 
     <!-- Add download -->
     <string name="add_title">Add download</string>

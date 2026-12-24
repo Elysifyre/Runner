@@ -38,6 +38,7 @@
     <string name="completed_title">已完成</string>
     <string name="completed_empty_title">还没有记录</string>
     <string name="completed_empty_summary">完成的下载会出现在这里</string>
+    <string name="completed_action_export">保存到下载目录</string>
 
     <!-- 添加下载 -->
     <string name="add_title">添加下载</string>

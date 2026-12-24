@@ -24,6 +24,7 @@ import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.Folder
 import io.github.suqi8.coui.kmp.icon.extended.Pause
 import io.github.suqi8.coui.kmp.icon.extended.Play
 import io.github.suqi8.coui.kmp.theme.COUITheme
@@ -32,6 +33,7 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
  * One download row: name, progress, speed, and pause/resume/remove actions.
  *
  * A COUI `Card` with 16dp page padding (the page gives the gap).
+ * [onExport] is only shown on finished tasks that have a file to copy out.
  */
 @Composable
 fun DownloadTaskCard(
@@ -40,6 +42,7 @@ fun DownloadTaskCard(
     modifier: Modifier = Modifier,
     onPause: (() -> Unit)? = null,
     onResume: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
 ) {
     val colors = COUITheme.colorScheme
     val texts = COUITheme.textStyles
@@ -85,6 +88,16 @@ fun DownloadTaskCard(
                             imageVector = COUIIcons.Play,
                             contentDescription = null,
                             tint = colors.labelPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                if (onExport != null && task.status == DownloadStatus.Complete) {
+                    IconButton(onClick = onExport) {
+                        Icon(
+                            imageVector = COUIIcons.Folder,
+                            contentDescription = stringResource(R.string.completed_action_export),
+                            tint = colors.labelSecondary,
                             modifier = Modifier.size(24.dp),
                         )
                     }
