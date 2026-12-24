@@ -328,6 +328,9 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 6 | 错误任务没有「重试」 | ⏳ v0.2：`error` 态重试用 `addUri` 重新入队 |
 | 7 | `.torrent` 文件 / Metalink / 文件重命名 / 复制链接 | ⏳ v0.2 |
 | 8 | 设置页「引擎」版本号是静态字符串（未查 `aria2.getVersion`） | ⏳ 有 aria2c 二进制后接 RPC |
+| 9 | 已完成页点「删除」闪退 | ✅ 已修（`9c8da83`）：`aria2.remove` 对 `complete` 任务报 HTTP 400 `Active Download not found for GID#…`，且 `scope.launch` 里没 `runCatching` → FATAL；改用 `aria2.removeDownloadResult`（`Aria2RpcClient.removeDownloadResult` / `DownloadRepository.removeCompleted`），并把所有 RPC 调用包 `runCatching` + `Log.e` |
+| 10 | 已完成页点文件夹图标「没反应」 | ✅ 已修（`9c8da83`）：导出本身成功（文件已出现在 `/sdcard/Download/`），只是没有 UI 反馈；`CompletedScreen` 用 `CouiPage(snackbarHostState = …)` 显示「已将 X 保存到下载目录 / 保存失败」；`MediaStoreExporter` 先 `delete` 同名 Downloads 行再插入，避免重复导出堆出 `name (1).apk` |
+| 11 | 隐含：`/sdcard/Download` 里出现 `weixin… (1)(2)(3).apk` | ✅ 已修：同 #10 的 MediaStore 去重（先按 DISPLAY_NAME + RELATIVE_PATH 删除旧行） |
 
 **为什么用 Android res 而不是 Compose Multiplatform resources**
 
@@ -363,6 +366,23 @@ Runner 是 **Android-only** 项目：`org.jetbrains.compose` 插件在这个工�
 | `FloatingActionButton` | `FloatingActionButton(onClick) { content }` |
 | icons | `COUIIcons.Delete / Download / FileDownloads / Settings / Add / Back / Pause / Play / Info` 都在 `io.github.suqi8.coui.kmp.icon.extended.*`（扩展 val，需要 import） |
 | `CouiPage` | 由 `references/scaffold.md` 拷贝；额外加了 `bottomBar` 与 `floatingActionButton` 参数（skill 原版没有） |
+
+**阶段 5 真机修复验证（`9c8da83`，2026-12-25）：**
+
+- `:app:assembleDebug` + `testDebugUnitTest`（`Aria2RpcClientTest` 5 个用例）+ `ktlintCheck` → BUILD SUCCESSFUL
+- 真机：UI 添加 `README.md` 的 raw URL → 下载完成（3389 B）→ 「已完成」页出现该任务
+- 点文件夹图标 → `/sdcard/Download/README.md` 生成；Snackbar 弹出「已将 README.md 保存到下载目录」；
+  再点一次仍只有单个 `README.md`（无 `(1)` 副本）
+- 点删除图标 → 无 FATAL、进程存活，任务从「已完成」列表消失（页面回到 empty state），logcat 无
+  `remove completed failed` 日志
+- 新增单测：`Aria2RpcClientTest.removeDownloadResultSendsTheGidAsAPlainString`
+
+**aria2 RPC 语义（实测结论，写代码前必读）：**
+
+- `aria2.remove(gid)` 只对 **active / waiting / paused** 有效；对 `complete` 报
+  HTTP 400 `Active Download not found for GID#…` → 删除已完成任务必须用 `aria2.removeDownloadResult(gid)`
+- 全部清空已停止列表：`aria2.purgeDownloadResult`
+- 任何 RPC 调用都可能因 aria2 已退出 / 任务已不存在而抛异常：UI 的 `scope.launch` 里必须 `runCatching`
 
 ---
 
