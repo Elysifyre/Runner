@@ -101,26 +101,7 @@ class Aria2RpcClient(
         options: Map<String, String> = emptyMap(),
     ): JsonElement {
         val id = (++nextId).toString()
-        val body =
-            buildJsonObject {
-                put("jsonrpc", "2.0")
-                put("id", id)
-                put("method", method)
-                put(
-                    "params",
-                    buildJsonArray {
-                        add("token:$secret")
-                        params?.invoke(this)
-                        if (options.isNotEmpty()) {
-                            add(
-                                buildJsonObject {
-                                    options.forEach { (k, v) -> put(k, v) }
-                                },
-                            )
-                        }
-                    },
-                )
-            }.toString()
+        val body = buildRequest(id, method, params, options, secret)
 
         val bodyBytes = body.toByteArray(Charsets.UTF_8)
 
@@ -165,6 +146,35 @@ class Aria2RpcClient(
                 ignoreUnknownKeys = true
                 isLenient = true
             }
+
+        /**
+         * Builds the JSON-RPC request body: `{"jsonrpc":"2.0","id":…,"method":…,"params":[token, …]}`.
+         *
+         * Kept separate from [call] so tests can assert the exact parameter shape aria2
+         * requires (e.g. `aria2.addUri` wants the URIs as ONE array parameter).
+         */
+        internal fun buildRequest(
+            id: String,
+            method: String,
+            params: (JsonArrayBuilder.() -> Unit)?,
+            options: Map<String, String>,
+            secret: String,
+        ): String =
+            buildJsonObject {
+                put("jsonrpc", "2.0")
+                put("id", id)
+                put("method", method)
+                put(
+                    "params",
+                    buildJsonArray {
+                        add("token:$secret")
+                        params?.invoke(this)
+                        if (options.isNotEmpty()) {
+                            add(buildJsonObject { options.forEach { (k, v) -> put(k, v) } })
+                        }
+                    },
+                )
+            }.toString()
 
         /** Maps an aria2 JSON object to a primitive string map (RPC options). */
         fun JsonObject.stringMap(): Map<String, String> =

@@ -1,0 +1,84 @@
+package com.elysifyre.runner.data.aria2
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Locks down the JSON-RPC request shape aria2 requires.
+ *
+ * The `aria2.addUri` URI list must be ONE array parameter (`[token, ["url"]]`),
+ * not the URIs spread over params — aria2 answers HTTP 400
+ * "The parameter at 0 has wrong type." otherwise.
+ */
+class Aria2RpcClientTest {
+    private val secret = "s3cr3t"
+
+    private fun params(body: String): JsonArray =
+        Aria2RpcClient.JSON
+            .parseToJsonElement(body)
+            .jsonObject["params"]!!
+            .jsonArray
+
+    @Test
+    fun addUriWrapsUrisInASingleArrayParameter() {
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.addUri",
+                params = { add(buildJsonArray { add("https://example.com/a.zip") }) },
+                options = emptyMap(),
+                secret = secret,
+            )
+        val p = params(body)
+        assertEquals("token:$secret", (p[0] as JsonPrimitive).content)
+        val uris = p[1] as JsonArray // <-- must be an array, not a string
+        assertEquals("https://example.com/a.zip", (uris[0] as JsonPrimitive).content)
+    }
+
+    @Test
+    fun addUriAppendsOptionsAsLastParameter() {
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.addUri",
+                params = { add(buildJsonArray { add("https://example.com/a.zip") }) },
+                options = mapOf("dir" to "/tmp"),
+                secret = secret,
+            )
+        val options = params(body)[2] as JsonObject
+        assertEquals("/tmp", (options["dir"] as JsonPrimitive).content)
+    }
+
+    @Test
+    fun simpleMethodsCarryToken() {
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.getVersion",
+                params = null,
+                options = emptyMap(),
+                secret = secret,
+            )
+        assertEquals("token:$secret", (params(body)[0] as JsonPrimitive).content)
+        assertEquals(1, params(body).size)
+    }
+
+    @Test
+    fun requestCarriesJsonRpcVersionAndId() {
+        val body =
+            Aria2RpcClient.buildRequest("42", "aria2.getVersion", null, emptyMap(), secret)
+        val obj = Aria2RpcClient.JSON.parseToJsonElement(body).jsonObject
+        assertEquals("2.0", (obj["jsonrpc"] as JsonPrimitive).content)
+        assertEquals("42", (obj["id"] as JsonPrimitive).content)
+        assertEquals("aria2.getVersion", (obj["method"] as JsonPrimitive).content)
+        assertTrue(body.contains("\"params\""))
+    }
+}
