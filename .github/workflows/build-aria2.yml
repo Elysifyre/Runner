@@ -1,0 +1,56 @@
+name: build-aria2
+
+# Builds aria2c for Android (arm64-v8a + x86_64) with OpenSSL 1.1.1w and
+# uploads the stripped binaries. Trigger it manually.
+#
+# Why OpenSSL 1.1.1w: the OpenSSL 3.x static builds fail on Android with
+#   OSSL_PROVIDER_load 'legacy' failed
+# See docs/PLAN.md §1.2.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/build-aria2/**'
+      - '.github/workflows/build-aria2.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential autoconf automake libtool pkg-config curl ca-certificates \
+            bzip2 gzip tar file unzip
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r27c
+
+      - name: Build aria2c
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          chmod +x tools/build-aria2/build-aria2.sh
+          tools/build-aria2/build-aria2.sh
+
+      - name: Verify binaries
+        run: |
+          for abi in arm64-v8a x86_64; do
+            f="tools/build-aria2/out/$abi"
+            test -f "$f"
+            file "$f"
+            # ELF magic + 64-bit + AArch64 (0xB7) or x86_64 (0x3E)
+            readelf -h "$f" | grep -E 'Class|Machine'
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aria2c-android
+          path: tools/build-aria2/out/*
+          if-no-files-found: error
