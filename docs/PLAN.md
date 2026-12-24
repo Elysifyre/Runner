@@ -220,33 +220,42 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
 
 
 
-### 阶段 3 — 前台服务与通知（1 天）
-- [ ] `DownloadService`：ForegroundService（`dataSync` 类型，Android 14+ 需 `FOREGROUND_SERVICE_DATA_SYNC`）
-- [ ] 常驻通知：总进度 / 速度 / 暂停·继续·取消 按钮
-- [ ] 进程保活：`BOOT_COMPLETED` 可选、电池优化白名单引导（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）
-- [ ] 权限声明：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、
+### 阶段 3 — 前台服务与通知（已完成，真机 UI 验证通过）
+- [x] `DownloadService`：ForegroundService（`dataSync` 类型，Android 14+ 需 `FOREGROUND_SERVICE_DATA_SYNC`）
+- [x] 常驻通知：总进度条 / 速度 / 暂停·继续·停止 按钮（`PendingIntent` 回 `onStartCommand`）
+- [x] 权限声明：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、
   `FOREGROUND_SERVICE_DATA_SYNC`、`POST_NOTIFICATIONS`
+- [x] `RunnerEngine`：进程/仓库全局单例（Service 与 UI 共享同一个 aria2）
+- [ ] 进程保活：`BOOT_COMPLETED` 可选、电池优化白名单引导（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）
+  → 阶段 5 做
 - [ ] **验收**：切到后台 10 分钟下载不被杀；通知栏按钮可控；app 被划掉后 aria2 也被正确清理
+  → 需要 aria2c 二进制后才能端到端验收
 
-### 阶段 4 — COUI 界面（2–3 天）
+### 阶段 4 — COUI 界面（已完成，真机验证通过）
 按 COUI skill 的硬规则（每条都要在 commit 里体现）：
-- [ ] `RunnerTheme`：`COUITheme(controller = ThemeController(ColorSchemeMode.System))`；
+- [x] `RunnerTheme`：`COUITheme(controller = ThemeController(ColorSchemeMode.System))`；
   **不硬编码任何颜色**，只用 `COUITheme.colorScheme.*` / `COUITheme.textStyles.*`
-- [ ] 页面骨架 = `Scaffold` + `TopAppBar(scrollBehavior = COUIScrollBehavior())` +
-  `LazyColumn(Modifier.overScrollVertical().nestedScroll(bar.nestedScrollConnection))`
-- [ ] **下载中页**：`LargeTopAppBar`（折叠大标题）+ 任务卡（进度条/速度/剩余/暂停/继续/删除）+ 空态
-- [ ] **已完成页**：同结构列表（打开文件/分享/删除）
-- [ ] **新建任务**：`OverlayDialog` / `OverlayBottomSheet`（**必须在 Scaffold 内**），支持
-  多行 URL 批量、剪贴板；磁力/种子放阶段 5
-- [ ] **设置页**：`PreferenceCategory + Card + CardListGroup { item { SwitchPreference /
-  ArrowPreference / OverlayDropdownPreference / SliderPreference } }`
-  （下载目录只读展示、最大并发、每任务连接数、限速、通知开关、关于）
-- [ ] 全部文案进 `composeResources/values/` 与 `values-zh/`（键加前缀），
-  **展示文本不许当 state 存**
-- [ ] blur：记录 `layerBackdrop`，给 `TopAppBarGlow` / 对话框 / 菜单 / 按钮；
-  `isRuntimeShaderSupported()` 为 false 时回退不透明；minSdk 33 已满足
-- [ ] **验收**：三页都能在模拟器上操作；暗色/亮色正确；无手写分割线/无硬编码色值；
-  `ktlintCheck` 通过；对照 `references/pitfalls.md` 逐条过一遍
+- [x] `ui/CouiBlur.kt` + `ui/CouiPage.kt`：从 COUI skill 的 `references/scaffold.md` 拷贝
+  （`COUIScrollBehavior` + `overScrollVertical` + `nestedScroll` + `TopAppBarGlow` +
+  `layerBackdrop` + `LocalPanelMaterialBlur`/`LocalPopupMaterialBlur`/`LocalMaterialBackdrop`）
+- [x] **下载中页**：`CouiTopBarStyle.Large` 折叠大标题 + 任务卡（进度条/速度/暂停/继续/删除）+ `EmptyState`
+  + 顶部 全部暂停/全部开始 + `FloatingActionButton` add
+- [x] **已完成页**：同结构列表（`CompletedScreen`，空态 + 删除）
+- [x] **新建任务**：`OverlayDialog` + `TextField` + `DialogButtonBar`（`ui/screen/AddTaskDialog.kt`；
+  必须在 Scaffold 内 → 通过 `RunnerApp` 的 overlay 持有；**待接到页面的 overlays 槽**，目前放在 app root）
+- [x] **设置页**：`PreferenceCategory + Card + CardListGroup { item { ArrowPreference / SwitchPreference } }`
+  （下载目录只读展示、材质模糊开关、引擎、开源许可）
+- [x] 文案：**Android res `values/strings.xml` + `values-zh/strings.xml`**（双语），
+  UI 用 `stringResource(R.string.xxx)`；**展示文本不当 state 存**
+  （说明：Android-only 项目不走 Compose Multiplatform resources —— 见 §"为什么用 Android res"）
+- [x] 底部导航：`NavigationBar` + `NavigationBarItem`，放在每个页面的 `bottomBar` 槽里
+- [x] blur：`isRuntimeShaderSupported()` 为 false 时 provider 返回 null（COUI 自带不透明回退）；
+  minSdk 33 已满足
+- [ ] **验收**：暗色/亮色正确；无手写分割线/无硬编码色值；对照 `references/pitfalls.md` 逐条过一遍
+  → 已做：`ktlintCheck` 通过、真机无崩溃、`topResumedActivity = MainActivity`
+  → 待做：暗色/亮色与各页视觉手工走查（等 aria2c 到位、有任务数据后）
+- [ ] **待做**：`AddTaskDialog` 目前由 `RunnerApp` 持有（在 `Scaffold` 之外），
+  按 skill 规则应放进页面的 `CouiPage(overlays = { … })` 槽；这是下一步要修的（见 §已知问题）
 
 ### 阶段 5 — 打磨与开源（2–3 天）
 - [ ] 磁力链 / `.torrent` / Metalink（aria2 `--bt-*`，`aria2.addUri` 的 magnet、`aria2.addTorrent`）
@@ -258,6 +267,53 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
 - [ ] GitHub Actions：`assembleDebug` + `ktlintCheck` +（可选）release APK
 - [ ] Release 签名流程文档；`versionCode/versionName` 规范
 - [ ] **验收**：`./gradlew :app:assembleRelease` 成功（含 R8）；GitHub 仓库可发布
+
+---
+
+## 3.1 已知问题 / 待办（阶段 4 收尾清单）
+
+| # | 问题 | 处理 |
+| --- | --- | --- |
+| 1 | `AddTaskDialog` 目前由 `RunnerApp` 持有（在 `Scaffold` 之外），按 COUI skill 规则应放在页面的 `CouiPage(overlays = { … })` 槽 | 把 `showAddDialog` 状态移到 `DownloadsScreen`，用 `overlays = { AddTaskDialog(...) }` |
+| 2 | 设置页的「材质模糊」开关尚未接 `RunnerTheme(blurEnabled = …)`（开关状态没进 app 级状态） | 把 `blurEnabled` 提到 app-level state（`mutableStateOf`），传给 `RunnerTheme` 与 `SettingsScreen` |
+| 3 | 设置页的「下载目录」「开源许可」「引擎」点击无反应 | 阶段 5 接：目录 show、Licences 页、aria2 版本来自 `aria2.getVersion` |
+| 4 | 任务卡「已完成」页的 `onPause/onResume` 传空函数 | 已完成页不需要，可去掉或用 `if` 判断状态显示按钮 |
+| 5 | 卸载/划掉 app 时 aria2 清理 | `DownloadService.onDestroy` 已停 aria2，但 `START_STICKY` 会重启；需要按「用户主动停止」与「系统杀」区分 |
+
+**为什么用 Android res 而不是 Compose Multiplatform resources**
+
+COUI skill 的规则是为 KMP 项目写的（`compose.components.resources` + `composeResources/values/`）。
+Runner 是 **Android-only** 项目：`org.jetbrains.compose` 插件在这个工程里不会生成
+`Res` 访问器（`generateDebugComposeResourceAccessors` 任务不存在）。因此 UI 文案走
+**Android res**（`values/strings.xml` + `values-zh/strings.xml`）+ `stringResource(R.string.xxx)`，
+与 COUI 规则的精神一致（双语、不硬编码展示文本），也是 Android 原生项目的标准做法。
+`DownloadService`（Android Service）本来也只能用 `getString(R.string.xxx)`。
+
+---
+
+## 3.2 阶段 3–4 验收记录（2026-12-25，真机 Realme RMX3366 / Android 14）
+
+- `:app:compileDebugKotlin` → BUILD SUCCESSFUL
+- `:app:assembleDebug` → BUILD SUCCESSFUL
+- `ktlintCheck` → BUILD SUCCESSFUL（COUI 规则集，含 compose-rules 0.7.0）
+- `adb -s 4165d652 install -r app-debug.apk` → Success
+- 启动 → `topResumedActivity = com.elysifyre.runner/.MainActivity`，无 FATAL
+- 提交：`5639abe`（service + 通知）、`f8934d2`（COUI 三页 + 对话框 + 底部导航）
+
+**COUI 组件 API 实测记录（javap 从 api jar 核实，避免踩坑）：**
+
+| 组件 | 实际签名要点 |
+| --- | --- |
+| `EmptyState` | `EmptyState(title, modifier, subtitle, actionText, onActionClick, sizeType, …, illustration)` —— 第二个文本叫 **`subtitle`** 不是 `summary` |
+| `TextField` | 有 `TextFieldState` / `TextFieldValue` / `String` 三个重载；没有 `placeholder`，用 `label` + `useLabelAsPlaceholder = true` |
+| `OverlayDialog` | `OverlayDialog(show, modifier, title, summary, onDismissRequest, onConfirm, …) { content }`，**必须在 Scaffold 内** |
+| `DialogButtonBarAction` | `DialogButtonBarAction(text, enabled, recommended, onClick)` |
+| `CardListGroup` | `CardListGroup(showDividers = true) { item(key?, showDivider?) { … } }` |
+| `PreferenceCategory` | `PreferenceCategory(title = …, …)`，要放在 `Card` 外、`CardListGroup` 前 |
+| `NavigationBar` | `NavigationBar { RowScope: NavigationBarItem(selected, onClick, icon: ImageVector, label: String) }` |
+| `FloatingActionButton` | `FloatingActionButton(onClick) { content }` |
+| icons | `COUIIcons.Delete / Download / FileDownloads / Settings / Add / Back / Pause / Play / Info` 都在 `io.github.suqi8.coui.kmp.icon.extended.*`（扩展 val，需要 import） |
+| `CouiPage` | 由 `references/scaffold.md` 拷贝；额外加了 `bottomBar` 与 `floatingActionButton` 参数（skill 原版没有） |
 
 ---
 
