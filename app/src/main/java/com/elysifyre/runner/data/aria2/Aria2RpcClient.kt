@@ -1,0 +1,157 @@
+package com.elysifyre.runner.data.aria2
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArrayBuilder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * JSON-RPC 2.0 client for a local aria2c.
+ *
+ * Wire format (from the aria2 manual):
+ *  - POST `http://127.0.0.1:<port>/jsonrpc`
+ *  - body: `{"jsonrpc":"2.0","id":"…","method":"aria2.tellActive","params":["token:<secret>", …]}`
+ *  - response: `{"id":"…","jsonrpc":"2.0","result":…}` or `{"error":{…}}`
+ *
+ * The RPC secret is the first positional parameter, prefixed with `token:`
+ * (aria2's method-level authorization).
+ *
+ * All calls are blocking: callers run them off the main thread.
+ */
+class Aria2RpcClient(
+    private val port: Int,
+    private val secret: String,
+    private val timeoutMs: Int = 5_000,
+) {
+    private val endpoint = "http://127.0.0.1:$port/jsonrpc"
+    private var nextId = 0
+
+    /** Thrown when aria2 answers with a JSON-RPC `error` object. */
+    class RpcException(
+        val code: Int,
+        message: String,
+    ) : Exception("aria2 RPC error $code: $message")
+
+    // ---- methods ----
+
+    fun getVersion(): JsonObject = call("aria2.getVersion").jsonObject
+
+    fun getGlobalStat(): JsonObject = call("aria2.getGlobalStat").jsonObject
+
+    fun addUri(
+        uris: List<String>,
+        options: Map<String, String> = emptyMap(),
+    ): String = call("aria2.addUri", { uris.forEach { add(it) } }, options).jsonPrimitive.content
+
+    fun tellStatus(gid: String): JsonObject = call("aria2.tellStatus", { add(gid) }).jsonObject
+
+    fun tellActive(): List<JsonObject> = call("aria2.tellActive").jsonArray.map { it.jsonObject }
+
+    fun tellWaiting(
+        offset: Int = 0,
+        num: Int = 100,
+    ): List<JsonObject> =
+        call("aria2.tellWaiting", {
+            add(offset)
+            add(num)
+        }).jsonArray.map { it.jsonObject }
+
+    fun tellStopped(
+        offset: Int = 0,
+        num: Int = 100,
+    ): List<JsonObject> =
+        call("aria2.tellStopped", {
+            add(offset)
+            add(num)
+        }).jsonArray.map { it.jsonObject }
+
+    fun pause(gid: String): String = call("aria2.pause", { add(gid) }).jsonPrimitive.content
+
+    fun unpause(gid: String): String = call("aria2.unpause", { add(gid) }).jsonPrimitive.content
+
+    fun remove(gid: String): String = call("aria2.remove", { add(gid) }).jsonPrimitive.content
+
+    fun pauseAll() = call("aria2.pauseAll")
+
+    fun unpauseAll() = call("aria2.unpauseAll")
+
+    // ---- transport ----
+
+    /**
+     * Sends one JSON-RPC request. [params] appends positional parameters
+     * *after* the token parameter, which this method prepends.
+     */
+    private fun call(
+        method: String,
+        params: (JsonArrayBuilder.() -> Unit)? = null,
+        options: Map<String, String> = emptyMap(),
+    ): JsonElement {
+        val id = (++nextId).toString()
+        val body =
+            buildJsonObject {
+                put("jsonrpc", "2.0")
+                put("id", id)
+                put("method", method)
+                put(
+                    "params",
+                    buildJsonArray {
+                        add("token:$secret")
+                        params?.invoke(this)
+                        if (options.isNotEmpty()) {
+                            add(
+                                buildJsonObject {
+                                    options.forEach { (k, v) -> put(k, v) }
+                                },
+                            )
+                        }
+                    },
+                )
+            }.toString()
+
+        val conn =
+            (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept", "application/json")
+            }
+        conn.outputStream.use { out ->
+            OutputStreamWriter(out, Charsets.UTF_8).use { it.write(body) }
+        }
+        val text = conn.inputStream.bufferedReader().use { it.readText() }
+        conn.disconnect()
+
+        val obj = JSON.parseToJsonElement(text).jsonObject
+        (obj["error"] as? JsonObject)?.let { err ->
+            val code = (err["code"] as? JsonPrimitive)?.content?.toIntOrNull() ?: -1
+            val message = (err["message"] as? JsonPrimitive)?.content ?: "unknown"
+            throw RpcException(code, message)
+        }
+        return obj["result"] ?: error("aria2 RPC response has no result: $text")
+    }
+
+    companion object {
+        val JSON =
+            Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+            }
+
+        /** Maps an aria2 JSON object to a primitive string map (RPC options). */
+        fun JsonObject.stringMap(): Map<String, String> =
+            entries.associate { (k, v) -> k to ((v as? JsonPrimitive)?.content ?: v.toString()) }
+    }
+}

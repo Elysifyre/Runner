@@ -17,6 +17,13 @@ local.properties
 # Phase 0 verification artifacts (not committed)
 /tools/aria2/aria2c-*
 
+# Local tooling / downloaded toolchains (NDK, cmdline-tools, source caches)
+/.tools/
+
+# aria2 cross-compile work dirs (see tools/build-aria2)
+/tools/build-aria2/.work/
+/tools/build-aria2/out/
+
 # Build logs
 build_log.txt
 build_err.txt
