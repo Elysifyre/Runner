@@ -30,7 +30,7 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', '**/build.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
 
       - name: ktlint
-        run: ./gradlew ktlintCheck --no-daemon
+        run: chmod +x gradlew && ./gradlew ktlintCheck --no-daemon
 
       - name: unit tests
         run: ./gradlew test --no-daemon
