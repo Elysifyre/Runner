@@ -2,11 +2,13 @@ package com.elysifyre.runner.ui.screen
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import com.elysifyre.runner.R
 import io.github.suqi8.coui.kmp.basic.TextField
@@ -20,6 +22,9 @@ import io.github.suqi8.coui.kmp.overlay.OverlayDialog
  * An [OverlayDialog] must live inside a COUI `Scaffold` — the page's
  * `overlays = { … }` slot (see docs/PLAN.md §4 rule 1). It has no blur
  * parameters: the page's `LocalPanelMaterialBlur` provides them.
+ *
+ * When the dialog opens and the field is empty, a link already on the clipboard is
+ * pre-filled (the usual "copy a link, then add it" flow).
  */
 @Composable
 fun AddTaskDialog(
@@ -29,7 +34,21 @@ fun AddTaskDialog(
     modifier: Modifier = Modifier,
 ) {
     var text by remember { mutableStateOf("") }
-    val valid = text.isNotBlank()
+    val clipboard = LocalClipboardManager.current
+    val trimmed = text.trim()
+    val valid = isValidUri(trimmed)
+
+    LaunchedEffect(show) {
+        if (show && text.isEmpty()) {
+            val clip =
+                clipboard
+                    .getText()
+                    ?.text
+                    ?.trim()
+                    .orEmpty()
+            if (isValidUri(clip)) text = clip
+        }
+    }
 
     OverlayDialog(
         show = show,
@@ -47,6 +66,7 @@ fun AddTaskDialog(
             label = stringResource(R.string.add_label),
             useLabelAsPlaceholder = true,
             singleLine = true,
+            isError = trimmed.isNotEmpty() && !valid,
         )
         DialogButtonBar(
             negative =
@@ -63,10 +83,23 @@ fun AddTaskDialog(
                     enabled = valid,
                     recommended = true,
                     onClick = {
-                        onConfirm(text.trim())
+                        onConfirm(trimmed)
                         text = ""
                     },
                 ),
         )
     }
+}
+
+/**
+ * v0.1 accepts direct links and BitTorrent magnet links — the two URI kinds aria2's
+ * `addUri` takes. The scheme check keeps a stray word from being sent to aria2.
+ */
+private fun isValidUri(text: String): Boolean {
+    val lower = text.lowercase()
+    if (lower.startsWith("magnet:?")) return true
+    return lower.startsWith("http://") ||
+        lower.startsWith("https://") ||
+        lower.startsWith("ftp://") ||
+        lower.startsWith("sftp://")
 }
