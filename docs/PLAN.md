@@ -257,28 +257,45 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
 - [ ] **待做**：`AddTaskDialog` 目前由 `RunnerApp` 持有（在 `Scaffold` 之外），
   按 skill 规则应放进页面的 `CouiPage(overlays = { … })` 槽；这是下一步要修的（见 §已知问题）
 
-### 阶段 5 — 打磨与开源（2–3 天）
-- [ ] 磁力链 / `.torrent` / Metalink（aria2 `--bt-*`，`aria2.addUri` 的 magnet、`aria2.addTorrent`）
-- [ ] 导出到公共下载目录（MediaStore）/ 文件重命名 / 复制链接
-- [ ] 崩溃恢复、错误态设计（区分网络/磁盘/权限/校验失败）
-- [ ] README（架构图、构建、aria2 来源与许可、贡献指南）
-- [ ] `LICENSE`（GPL-3.0-or-later）+ `docs/OPEN-SOURCE.md` + `NOTICE`（aria2/openssl/libssh2/
-  c-ares/expat/zlib 版本与许可）
-- [ ] GitHub Actions：`assembleDebug` + `ktlintCheck` +（可选）release APK
-- [ ] Release 签名流程文档；`versionCode/versionName` 规范
-- [ ] **验收**：`./gradlew :app:assembleRelease` 成功（含 R8）；GitHub 仓库可发布
+### 阶段 5 — 打磨与开源（大部分完成）
+- [x] 磁力链：`AddTaskDialog` 接受 `magnet:?` 链接（`aria2.addUri` 原生支持 magnet）
+  - [ ] `.torrent` 文件（`aria2.addTorrent`，base64）→ v0.2
+  - [ ] Metalink → v0.2（`follow-metalink=false` 目前关掉）
+- [x] `AddTaskDialog` 剪贴板预填 + URL scheme 校验（http/https/ftp/sftp/magnet）
+- [x] 导出到公共下载目录：`MediaStoreExporter`（MediaStore.Downloads，无需权限），
+      已完成页的卡片加「保存到下载目录」按钮
+  - [ ] 文件重命名 / 复制链接 → v0.2
+- [ ] 崩溃恢复、错误态设计（区分网络/磁盘/权限/校验失败）→ 部分：错误显示 `errorMessage`；「重试」未做
+- [x] README（功能、构建、aria2 来源与许可、模块布局、文档索引）
+- [x] `LICENSE`（GPL-3.0-or-later，SPDX 全文）+ `docs/OPEN-SOURCE.md` + `NOTICE`
+- [x] GitHub Actions：`.github/workflows/ci.yml`（`ktlintCheck` + `test` + `:app:assembleDebug` + artifact）
+- [x] Release 签名流程文档 `docs/RELEASE.md`；`versionCode/versionName` 规范；
+      `keystore.properties` 读取的 signingConfig（文件缺失则保持 unsigned）
+- [x] 单元测试：`FormattersTest`、`Aria2OptionsTest`（`testDebugUnitTest` 通过）
+- [x] **验收**：`./gradlew :app:assembleRelease` 成功（含 R8 + lintVital，
+      产物 `app/build/outputs/apk/release/app-release-unsigned.apk` 10.98MB）
+- [ ] GitHub 仓库发布（需你推送到 GitHub 并触发 `build-aria2`）
+
+**阶段 5 验证记录（2026-12-25，真机 Realme RMX3366 / Android 14）**
+- `ktlintCheck` / `testDebugUnitTest` / `:app:assembleDebug` / `:app:assembleRelease` → 全部 BUILD SUCCESSFUL
+- 真机：install Success → 启动 → `topResumedActivity = MainActivity`，无 FATAL
+- 提交：`1d1e9ec`（待办修复）、`138c479`（LICENSE/NOTICE/CI/RELEASE/签名）、
+  `6179242`（磁力链+剪贴板）、`a116504`（MediaStore 导出）、`968e59f`（单测）
 
 ---
 
-## 3.1 已知问题 / 待办（阶段 4 收尾清单）
+## 3.1 已知问题 / 待办
 
-| # | 问题 | 处理 |
+| # | 问题 | 状态 |
 | --- | --- | --- |
-| 1 | `AddTaskDialog` 目前由 `RunnerApp` 持有（在 `Scaffold` 之外），按 COUI skill 规则应放在页面的 `CouiPage(overlays = { … })` 槽 | 把 `showAddDialog` 状态移到 `DownloadsScreen`，用 `overlays = { AddTaskDialog(...) }` |
-| 2 | 设置页的「材质模糊」开关尚未接 `RunnerTheme(blurEnabled = …)`（开关状态没进 app 级状态） | 把 `blurEnabled` 提到 app-level state（`mutableStateOf`），传给 `RunnerTheme` 与 `SettingsScreen` |
-| 3 | 设置页的「下载目录」「开源许可」「引擎」点击无反应 | 阶段 5 接：目录 show、Licences 页、aria2 版本来自 `aria2.getVersion` |
-| 4 | 任务卡「已完成」页的 `onPause/onResume` 传空函数 | 已完成页不需要，可去掉或用 `if` 判断状态显示按钮 |
-| 5 | 卸载/划掉 app 时 aria2 清理 | `DownloadService.onDestroy` 已停 aria2，但 `START_STICKY` 会重启；需要按「用户主动停止」与「系统杀」区分 |
+| 1 | `AddTaskDialog` 曾在 `RunnerApp`（`Scaffold` 之外）；COUI skill 要求放页面的 `CouiPage(overlays = { … })` | ✅ 已修（`1d1e9ec`）：`showAddDialog` 移到 `DownloadsScreen`，走 `overlays` 槽 |
+| 2 | 设置页「材质模糊」开关没接 `RunnerTheme(blurEnabled = …)` | ✅ 已修（`1d1e9ec`）：`blurEnabled` 提到 `MainActivity`（`rememberSaveable`），传给 `RunnerTheme` 与 `RunnerApp`/`SettingsScreen` |
+| 3 | 设置页「下载目录」「开源许可」「引擎」点击无反应 | ✅ 已修（`1d1e9ec`）：点击弹出 `OverlayDialog` 显示路径 / 许可文本 / 引擎版本（静态 `aria2 1.37.0`；用 `aria2.getVersion` 的版本号留到有二进制后） |
+| 4 | 已完成页 `onPause/onResume` 传空函数 | ✅ 已修（`1d1e9ec`）：`DownloadTaskCard` 的 `onPause`/`onResume`/`onExport` 改为可空，按回调与状态决定显示哪些按钮 |
+| 5 | `START_STICKY` 与「用户主动停止」区分 | ✅ 已修（`1d1e9ec`）：`START_NOT_STICKY`；`onDestroy` 停 aria2；`ACTION_STOP` 停服务+引擎；`ACTION_START`/无 action 时启动 aria2 |
+| 6 | 错误任务没有「重试」 | ⏳ v0.2：`error` 态重试用 `addUri` 重新入队 |
+| 7 | `.torrent` 文件 / Metalink / 文件重命名 / 复制链接 | ⏳ v0.2 |
+| 8 | 设置页「引擎」版本号是静态字符串（未查 `aria2.getVersion`） | ⏳ 有 aria2c 二进制后接 RPC |
 
 **为什么用 Android res 而不是 Compose Multiplatform resources**
 
