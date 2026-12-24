@@ -101,8 +101,8 @@ for abi in $ABIS; do
     make -j"$(nproc)" >/dev/null && make install >/dev/null )
 
   echo "== [$abi] aria2 $ARIA2_VERSION =="
-  ( cd "$B/aria2" && autoreconf -i >/dev/null 2>&1 && \
-    ./configure --host="$HOST" \
+  # The release tarball ships a generated `configure`; no autoreconf needed.
+  ( cd "$B/aria2" && ./configure --host="$HOST" \
       --disable-nls --without-gnutls --with-openssl \
       --without-sqlite3 --without-libxml2 --with-libexpat \
       --with-libcares --with-libz --with-libssh2 \
