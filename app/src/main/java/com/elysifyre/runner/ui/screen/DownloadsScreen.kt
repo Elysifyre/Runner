@@ -5,14 +5,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.DownloadSnapshot
+import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import io.github.suqi8.coui.kmp.basic.EmptyState
@@ -23,19 +29,24 @@ import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
 import io.github.suqi8.coui.kmp.icon.extended.Pause
 import io.github.suqi8.coui.kmp.icon.extended.Play
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
  * Downloads page: a collapsing large title, the running tasks and a + FAB.
+ *
+ * The [AddTaskDialog] lives in the page's `overlays` slot so it keeps the page
+ * backdrop and does not get disposed with a lazy item (docs/PLAN.md §4 rule 1).
  */
 @Composable
 fun DownloadsScreen(
     snapshot: DownloadSnapshot,
-    onAdd: () -> Unit,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
 ) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     CouiPage(
         title = stringResource(R.string.downloads_title),
@@ -49,7 +60,7 @@ fun DownloadsScreen(
                     Icon(
                         imageVector = COUIIcons.Pause,
                         contentDescription = stringResource(R.string.downloads_pause_all),
-                        tint = io.github.suqi8.coui.kmp.theme.COUITheme.colorScheme.labelPrimary,
+                        tint = COUITheme.colorScheme.labelPrimary,
                     )
                 }
                 IconButton(
@@ -58,18 +69,31 @@ fun DownloadsScreen(
                     Icon(
                         imageVector = COUIIcons.Play,
                         contentDescription = stringResource(R.string.downloads_resume_all),
-                        tint = io.github.suqi8.coui.kmp.theme.COUITheme.colorScheme.labelPrimary,
+                        tint = COUITheme.colorScheme.labelPrimary,
                     )
                 }
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAdd) {
+            FloatingActionButton(onClick = { showAddDialog = true }) {
                 Icon(
                     imageVector = COUIIcons.Add,
                     contentDescription = stringResource(R.string.downloads_add),
                 )
             }
+        },
+        overlays = {
+            AddTaskDialog(
+                show = showAddDialog,
+                onDismiss = { showAddDialog = false },
+                onConfirm = { url ->
+                    showAddDialog = false
+                    DownloadService.start(context)
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { RunnerEngine.repository.addUri(url) }
+                    }
+                },
+            )
         },
     ) {
         if (snapshot.running.isEmpty()) {

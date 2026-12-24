@@ -55,13 +55,19 @@ class DownloadService : Service() {
                     runCatching { RunnerEngine.repository.unpauseAll() }
                 }
             ACTION_STOP -> stopSelfAndEngine()
+            else -> scope.launch { runCatching { RunnerEngine.processManager.start() } }
         }
         startPolling()
-        return START_STICKY
+        // START_NOT_STICKY: a service that the user stopped must not be resurrected
+        // by the system; the engine is started explicitly from the UI.
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         pollJob?.cancel()
+        // The user swiped the app away or the system killed the service: aria2 must
+        // go with it, otherwise it keeps writing files with no one showing progress.
+        runCatching { RunnerEngine.processManager.stop() }
         super.onDestroy()
     }
 

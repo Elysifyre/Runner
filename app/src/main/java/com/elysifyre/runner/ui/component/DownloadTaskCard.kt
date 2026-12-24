@@ -36,10 +36,10 @@ import io.github.suqi8.coui.kmp.theme.COUITheme
 @Composable
 fun DownloadTaskCard(
     task: DownloadTask,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onPause: (() -> Unit)? = null,
+    onResume: (() -> Unit)? = null,
 ) {
     val colors = COUITheme.colorScheme
     val texts = COUITheme.textStyles
@@ -68,7 +68,9 @@ fun DownloadTaskCard(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                if (onPause != null &&
+                    (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting)
+                ) {
                     IconButton(onClick = onPause) {
                         Icon(
                             imageVector = COUIIcons.Pause,
@@ -77,7 +79,7 @@ fun DownloadTaskCard(
                             modifier = Modifier.size(24.dp),
                         )
                     }
-                } else if (task.status == DownloadStatus.Paused) {
+                } else if (onResume != null && task.status == DownloadStatus.Paused) {
                     IconButton(onClick = onResume) {
                         Icon(
                             imageVector = COUIIcons.Play,

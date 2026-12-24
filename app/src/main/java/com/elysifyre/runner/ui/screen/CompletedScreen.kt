@@ -50,8 +50,6 @@ fun CompletedScreen(
             items(snapshot.completed, key = { it.gid }) { task ->
                 DownloadTaskCard(
                     task = task,
-                    onPause = {},
-                    onResume = {},
                     onRemove = { scope.launch(Dispatchers.IO) { RunnerEngine.repository.remove(task.gid) } },
                 )
             }
