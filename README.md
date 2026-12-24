@@ -1,17 +1,29 @@
 # Runner
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
 **Runner** — a professional, open-source Android downloader.
 
-- **Engine**: [aria2](https://github.com/aria2/aria2) (1.37.0) — HTTP(S), FTP, BitTorrent, Metalink
+- **Engine**: [aria2](https://github.com/aria2/aria2) (1.37.0) — HTTP(S), FTP
 - **UI**: [COUI](https://github.com/suqi8/coui) 2.3.0 — ColorOS 17 / COUI 17 design language
   (Compose Multiplatform 1.11.1)
 - **Kotlin** 2.4.10 · **AGP** 9.5.3 · **Gradle** 9.6.0 · **compileSdk/targetSdk** 37 ·
   **minSdk** 33
 
-> Status: under construction. See [`docs/PLAN.md`](docs/PLAN.md) for the construction
-> checklist and the verified facts.
+> Status: under construction (v0.1). See [`docs/PLAN.md`](docs/PLAN.md) for the construction
+> checklist, the verified facts and the design constraints.
+
+## Features (v0.1 target)
+
+- HTTP(S) / FTP direct downloads via aria2
+- Download list with progress, speed, pause / resume / remove
+- Completed list
+- Foreground service + notification with pause-all / resume-all / stop
+- COUI (ColorOS 17) interface: collapsing top bar, cards, `EmptyState`, dialogs, bottom nav
+- Settings: download folder, material-blur toggle, engine info, licences
+
+BitTorrent / Metalink are planned for v0.2.
 
 ## Build
 
@@ -35,7 +47,20 @@ adb -s 4165d652 install -r app/build/outputs/apk/debug/app-debug.apk
 | [`docs/PLAN.md`](docs/PLAN.md) | Construction checklist, Phase 0 verified facts, design constraints, milestones |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, process model, state source of truth, failure modes |
 | [`docs/OPEN-SOURCE.md`](docs/OPEN-SOURCE.md) | Licensing strategy and third-party licences |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | Versioning, signing, release steps, CI |
 | [`AGENTS.md`](AGENTS.md) | Rules for AI assistants (COUI skill, build/test commands) |
+
+## Module layout
+
+```
+app/src/main/java/com/elysifyre/runner/
+  MainActivity.kt
+  data/            aria2 process manager, JSON-RPC client, download repository
+  domain/          DownloadTask, DownloadSnapshot, Formatters
+  service/         DownloadService (foreground service + notification)
+  ui/              CouiBlur, CouiPage (COUI skill scaffold), screens, components, theme
+tools/build-aria2/ cross-compile aria2c for Android (GitHub Actions workflow)
+```
 
 ## aria2 engine
 
@@ -46,9 +71,12 @@ it into `nativeLibraryDir`, where it can be executed (Android 11+ W^X rule).
   `OSSL_PROVIDER_load 'legacy' failed` — see `docs/PLAN.md` §1.2).
 - Build scripts: [`tools/build-aria2/`](tools/build-aria2/) (GitHub Actions workflow included).
 - ABI: `arm64-v8a` + `x86_64`.
+- **The binaries are produced by the `build-aria2` workflow**; download the artifact and drop
+  it into `app/src/main/jniLibs/<abi>/libaria2c.so`.
 
 ## Licence
 
 Runner is licensed under **GPL-3.0-or-later** (`LICENSE`). It bundles aria2
 (GPL-2.0-or-later) and is built with COUI (Apache-2.0). See [`NOTICE`](NOTICE) and
 [`docs/OPEN-SOURCE.md`](docs/OPEN-SOURCE.md).
+
