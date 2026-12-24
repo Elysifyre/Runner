@@ -225,25 +225,30 @@ aria2c 二进制来自 GitHub Actions `build-aria2` run 51659482022 的 `aria2c-
 
 - ✅ `aria2.getVersion` 返回 `1.37.0`（enabledFeatures: Async DNS, BitTorrent, GZip, HTTPS,
   Message Digest, Metalink, XML-RPC, SFTP）
+- ✅ **UI 上加下载成功**（点 + → 填微信 APK 的 URL → 下载）：
+  `weixin8081android3240_0x28005131_arm64_1.apk` 296,719,575 字节 → `complete`，速度约 6.7MB/s
 - ✅ `aria2.addUri` 下载 HTTPS 文件成功：`aria2-1.37.0.tar.gz` 3,904,613 字节 → `status=complete`
 - ✅ 大文件 100MB（proof.ovh.net/files/100Mb.dat）→ `complete` 104,857,600 字节
 - ✅ `aria2.pause` → `paused`；`aria2.unpause` → `active`；`aria2.remove` → 成功
 - ✅ 文件落盘：`/storage/emulated/0/Android/data/com.elysifyre.runner/files/Download/`
-  （`aria2-1.37.0.tar.gz`、`100Mb.dat`、`1Gb.dat` + `.aria2` 控制文件）
+  （`aria2-1.37.0.tar.gz`、`100Mb.dat`、`weixin…apk` 等）
 - ✅ 会话文件 `aria2.session` 在 aria2 正常退出前会 `Serialized session ... successfully`
 - ⚠️ `am force-stop`（SIGKILL）时 aria2 来不及写 session —— 与系统「划掉」不同；
   正常路径（`DownloadService.onDestroy` → `processManager.stop()` → SIGTERM）会写
 
-**真机跑通前修掉的 4 个真实问题（都是 Android 特有的坑）**
+**真机跑通前修掉的 5 个真实问题（都是 Android 特有的坑）**
 
 | # | 现象 | 原因 | 修复 |
 | --- | --- | --- | --- |
 | 1 | 看不到 aria2c 任何输出 | conf 里 `quiet=true` | 改 `quiet=false`；并加 `drainOutput` 线程把 aria2c 的
 stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
-| 2 | `aria2c exited before RPC` / `IOException: Cleartext HTTP traffic to 127.0.0.1 not permitted` | Android 9+ 默认禁明文 HTTP | `res/xml/network_security_config.xml` **只**对 `127.0.0.1`/`localhost` 放行明文（`networkSecurityConfig` 挂到 `<application>`） |
+| 2 | `aria2c exited before RPC` / `IOException: Cleartext HTTP traffic to 127.0.0.1 not permitted` | Android 9+ 默认禁明文 HTTP | `res/xml/network_security_config.xml` **只**对 `127.0.0.1`/`localhost` 放行明文 |
 | 3 | aria2c 启动即退 | `--input-file=aria2.session` 文件不存在 → aria2 报错退出 | 启动前 `createNewFile()` |
 | 4 | `SSL/TLS handshake failure: unable to get local issuer certificate` | Android 上没有 CA 证书 | 打包 `assets/cacert.pem`（curl 的 CA bundle），启动复制到 filesDir，`ca-certificate=<path>` |
-| 4b | 同上（修了 4 仍报） | 下载 cacert.pem 时被 PowerShell 写成 ASCII 字节串（622KB 而非 189KB） | 改用 `curl.exe` 下载二进制；`copyCaBundle` 校验首字节为 `#` 才复用 |
+| 4b | 修了 4 仍报同样错 | 下载 cacert.pem 时被 PowerShell 写成 ASCII 字节串（622KB 而非 189KB） | 改用 `curl.exe` 下载；`copyCaBundle` 校验首字节为 `#` 才复用 |
+| 5 | UI 加下载后 `FileNotFoundException: http://127.0.0.1:46883/jsonrpc` | `addUri` 把 URI 当成 params 的一个**元素**（`[token, "url"]`），aria2 要的是**数组**（`[token, ["url"]]`）→ HTTP 400 `The parameter at 0 has wrong type.`；HttpURLConnection 把 400 包成 FileNotFoundException | `add(buildJsonArray { uris.forEach { add(it) } })` |
+| 5b | 加下载失败无任何提示 | `runCatching {}` 吞异常；`DownloadService.start()` 异步、`addUri` 抢先跑 | 加 `Log.e` 日志；`addUri` 前 `processManager.start()`（阻塞到 RPC 就绪）；`@Synchronized` 串行化 `start/stop` |
+| 5c | `addUri` 请求体被 chunked、aria2 报 `Parse error` | `HttpURLConnection.doOutput=true` 未设长度 → chunked | `setFixedLengthStreamingMode(bodyBytes.size)` |
 
 
 ### 阶段 3 — 前台服务与通知（已完成，真机 UI 验证通过）
