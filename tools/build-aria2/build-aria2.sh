@@ -37,10 +37,11 @@ fetch() { # url dest
 }
 
 echo "== fetch sources =="
+# zlib.net serves old releases under /fossils/; c-ares is only published on GitHub.
 fetch "https://www.openssl.org/source/openssl-$OPENSSL_VERSION.tar.gz" "$SRC/openssl.tar.gz"
 fetch "https://github.com/libexpat/libexpat/releases/download/R_2_5_0/expat-$LIBEXPAT_VERSION.tar.bz2" "$SRC/expat.tar.bz2"
-fetch "https://zlib.net/zlib-$ZLIB_VERSION.tar.gz" "$SRC/zlib.tar.gz"
-fetch "https://c-ares.haxx.se/download/c-ares-$CARES_VERSION.tar.gz" "$SRC/cares.tar.gz"
+fetch "https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz" "$SRC/zlib.tar.gz"
+fetch "https://github.com/c-ares/c-ares/releases/download/v$CARES_VERSION/c-ares-$CARES_VERSION.tar.gz" "$SRC/cares.tar.gz"
 fetch "https://libssh2.org/download/libssh2-$LIBSSH2_VERSION.tar.bz2" "$SRC/libssh2.tar.bz2"
 fetch "https://github.com/aria2/aria2/releases/download/release-$ARIA2_VERSION/aria2-$ARIA2_VERSION.tar.gz" "$SRC/aria2.tar.gz"
 

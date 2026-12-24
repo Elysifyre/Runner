@@ -29,7 +29,7 @@ libssh2 1.11.0
   Home:  https://libssh2.org/
   Licence: Revised BSD licence
 
-c-ares 1.21.0
+c-ares 1.34.9
   Home:  https://c-ares.org/
   Licence: MIT licence
 

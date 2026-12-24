@@ -15,7 +15,7 @@
 | aria2 | 1.37.0 | GPL-2.0-or-later | 下载引擎（`aria2c` 可执行文件，随 app 以 `libaria2c.so` 分发） |
 | OpenSSL | 1.1.1w | OpenSSL/SSLeay（Apache-1.0 + 4-clause BSD-like） | aria2 依赖（TLS） |
 | libssh2 | 1.11.0 | Revised BSD | aria2 依赖（SFTP） |
-| c-ares | 1.21.0 | MIT | aria2 依赖（异步 DNS） |
+| c-ares | 1.34.9 | MIT | aria2 依赖（异步 DNS） |
 | libexpat | 2.5.0 | MIT | aria2 依赖（Metalink/XML 解析） |
 | zlib | 1.3 | zlib license (permissive) | aria2 依赖（gzip） |
 | COUI | 2.3.0 | Apache-2.0 | UI 组件库（Compose Multiplatform） |
