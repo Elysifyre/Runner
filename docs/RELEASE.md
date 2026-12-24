@@ -9,11 +9,14 @@
 
 ```kotlin
 versionCode = 1      // 每次发版 +1，永不复用
-versionName = "1.0"  // 语义化：0.1.0 / 0.2.0 / 1.0.0
+versionName = "0.1.0"  // 语义化：0.1.0 / 0.2.0 / 1.0.0
 ```
 
 - 发 `v0.x` 时 `versionName` 用 `0.<n>.0`。
 - `versionCode` 必须是单调递增整数（Play 与升级安装都靠它）。
+
+**当前发布状态：v0.1.0**（`versionCode = 1`，`versionName = "0.1.0"`）已打 tag 并发布
+GitHub Release；release APK 用上面 §2 的 `C:\keys\runner-release.jks` 签名（`apksigner verify` 通过）。
 
 ## 2. 签名
 
@@ -21,7 +24,7 @@ versionName = "1.0"  // 语义化：0.1.0 / 0.2.0 / 1.0.0
 
 ```bash
 keytool -genkeypair -v -keystore runner-release.jks -alias runner \
-  -keyalg RSA -keysize 2048 -validity 10000
+  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Runner"
 ```
 
 把 keystore 放到仓库根目录之外（例如 `C:\keys\runner-release.jks`），然后在
@@ -37,12 +40,29 @@ keyPassword=<key password>
 之后 `./gradlew :app:assembleRelease` 会自动读取它并签名；没有该文件时 release APK
 保持 **unsigned**（构建仍成功）。
 
+**实测注意（v0.1.0 踩过，务必照做）：**
+
+- keystore 类型是 `PKCS12`（JDK 9+ 的 `keytool` 默认）。AGP 的 `KeystoreHelper`
+  用 `KeyStore.getDefaultType()` 打开 store —— 在 JDK 11+ 上这是 `PKCS12`，
+  所以**不要把 store 转成 JKS**；JKS 会报
+  `KeytoolException: ... Keystore was tampered with, or password was incorrect`。
+- `-dname` 里**不要带逗号+空格的额外字段**（`CN=Runner, OU=Runner, …` 在
+  PowerShell `Start-Process -ArgumentList` / `cmd /c` 里会被拆成多个参数，keytool
+  会把 `OU=Runner` 当成 illegal option，或生成一个 key password 与 store
+  password 不一致的 keystore）。用 `-dname "CN=Runner"` 就够了。
+  `storePassword` 与 `keyPassword` 必须相同（PKCS12 的要求）。
+- 若报 `keystore password was incorrect` 且 `keytool -list -storepass <pw>` 能打开
+  store —— 说明 store 密码对、**key 密码不对**，重新生成 keystore（不要试图修）。
+- `keystore.properties` 里的反斜杠要写成 `\\`（properties 转义）；写成 `\k` 会丢字符。
+
 **安全提醒**：
 
 - `keystore.properties` 与 `.jks` **绝不提交**（`.gitignore` 已含 `keystore.properties`、
   `*.jks`、`*.keystore`）。
 - 泄漏了 key 就没法再给同一个包名升级（同一个 `applicationId` 只认同一个签名）。
 - CI 里用 GitHub Secrets 注入 keystore（base64 + 密码），不要写进 workflow 明文。
+- **keystore 与密码要备份**（当前 v0.1.0 的 release key 在 `C:\keys\runner-release.jks`，
+  密码在同目录 `pw.txt`；丢了就永远无法给 `com.elysifyre.runner` 发升级包）。
 
 ## 3. 发布步骤
 

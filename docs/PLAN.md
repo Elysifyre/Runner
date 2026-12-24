@@ -386,6 +386,20 @@ Runner 是 **Android-only** 项目：`org.jetbrains.compose` 插件在这个工�
 
 ---
 
+## 3.3 v0.1.0 发布记录（2026-12-25）
+
+- 版本：`versionCode = 1` / `versionName = "0.1.0"`（`app/build.gradle.kts`）
+- tag：`v0.1.0`；GitHub Release 附件：`app-release.apk`、`LICENSE`、`NOTICE`
+- Release APK：`app/build/outputs/apk/release/app-release.apk`（16.3 MB，R8 + lintVital 通过，
+  `apksigner verify` 通过，签名证书 DN `CN=Runner`）
+- Release keystore：`C:\keys\runner-release.jks`（PKCS12；`keystore.properties` 已 gitignore，不进仓库）
+- 构建：`./gradlew ktlintCheck testDebugUnitTest :app:assembleDebug :app:assembleRelease` → BUILD SUCCESSFUL
+- 单测：`Aria2OptionsTest`、`Aria2RpcClientTest`（5 用例）、`FormattersTest` 全通过
+- 真机已验证：下载 / 暂停 / 恢复 / 删除 / 完成后删除（`removeDownloadResult`）/ 导出到
+  `/sdcard/Download`（Snackbar 反馈 + 去重）/ 通知栏按钮 / 后台存活 / 283MB 文件下载完成
+
+---
+
 ## 4. 关键设计约束（不可违反，来自 COUI skill / 实测）
 
 1. **所有 `Overlay*`（对话框/菜单/弹层）必须在 `Scaffold` 内**，否则不渲染。

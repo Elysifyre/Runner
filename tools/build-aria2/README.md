@@ -18,8 +18,15 @@ provider mechanism, so it does not hit this. See `docs/PLAN.md` §1.2.
 ## Versions
 
 `versions.env` pins everything: aria2 1.37.0, OpenSSL 1.1.1w, expat 2.5.0,
-zlib 1.3, c-ares 1.21.0, libssh2 1.11.0, NDK r27d, API 33, ABIs `arm64-v8a`
-and `x86_64`.
+zlib 1.3, c-ares 1.34.9, libssh2 11.0, NDK r27c (27.3.13750724), API 33,
+ABIs `arm64-v8a` and `x86_64`.
+
+## Status
+
+The `build-aria2` workflow is **green**: its `aria2c-android` artifact produced
+the `arm64-v8a` and `x86_64` binaries committed at
+`app/src/main/jniLibs/<abi>/libaria2c.so`, and a real-device download through
+Runner succeeded with them (see `docs/PLAN.md` §3.2).
 
 ## Run it
 
@@ -40,7 +47,7 @@ Workflow: `.github/workflows/build-aria2.yml`.
 ### Locally (Linux or macOS; Windows needs Git Bash + make)
 
 ```bash
-ANDROID_NDK_HOME=/path/to/ndk-r27d tools/build-aria2/build-aria2.sh
+ANDROID_NDK_HOME=/path/to/ndk-r27c tools/build-aria2/build-aria2.sh
 # or one ABI only:  tools/build-aria2/build-aria2.sh arm64-v8a
 ```
 
