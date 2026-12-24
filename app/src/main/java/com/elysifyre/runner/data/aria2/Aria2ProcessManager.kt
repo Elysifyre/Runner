@@ -46,6 +46,10 @@ class Aria2ProcessManager(
             }
         val dir = File(downloadDir).apply { mkdirs() }
         val conf = File(appContext.filesDir, "aria2.conf")
+        val session = File(settings.sessionFile(appContext.filesDir.path))
+        // aria2 exits with "No such file or directory" when --input-file is missing.
+        if (!session.exists()) session.createNewFile()
+        val caCert = copyCaBundle()
         val options =
             Aria2Options(
                 dir = dir.path,
@@ -53,6 +57,7 @@ class Aria2ProcessManager(
                 rpcSecret = settings.rpcSecret,
                 sessionFile = settings.sessionFile(appContext.filesDir.path),
                 inputFile = settings.sessionFile(appContext.filesDir.path),
+                caCertificate = caCert?.absolutePath,
             )
         conf.writeText(options.toConfText())
 
@@ -61,13 +66,29 @@ class Aria2ProcessManager(
                 .redirectErrorStream(true)
                 .directory(dir)
         return try {
-            process = pb.start()
+            val p = pb.start()
+            process = p
             Log.i(TAG, "aria2c started: port=${options.rpcPort}")
+            // Drain stdout+stderr: a full pipe would block aria2c, and its output is
+            // what tells us why it exited (logcat tag Aria2Process).
+            drainOutput(p)
             waitForRpc()
         } catch (e: Exception) {
             Log.e(TAG, "aria2c failed to start", e)
             false
         }
+    }
+
+    /** Pipes aria2c's combined stdout+stderr into logcat until the process ends. */
+    private fun drainOutput(p: Process) {
+        Thread({
+            runCatching {
+                p.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { Log.i(TAG, "aria2c: $it") }
+                }
+            }.onFailure { Log.w(TAG, "aria2c output reader stopped", it) }
+            runCatching { Log.i(TAG, "aria2c exited with code ${p.exitValue()}") }
+        }, "aria2-out").start()
     }
 
     /**
@@ -82,14 +103,34 @@ class Aria2ProcessManager(
         process = null
     }
 
+    /**
+     * Copies the bundled CA bundle (assets/cacert.pem) to filesDir once, so aria2
+     * can be given a real path via `--ca-certificate`. Without it HTTPS downloads
+     * fail with "SSL/TLS handshake failure: unable to get local issuer certificate".
+     */
+    private fun copyCaBundle(): File? {
+        val out = File(appContext.filesDir, "cacert.pem")
+        // A PEM bundle starts with '#'; anything else means a broken copy.
+        if (out.exists() && out.length() > 0L && out.inputStream().use { it.read() } == '#'.code) return out
+        return runCatching {
+            appContext.assets.open("cacert.pem").use { input ->
+                out.outputStream().use { output -> input.copyTo(output) }
+            }
+            out
+        }.onFailure { Log.w(TAG, "no CA bundle in assets", it) }.getOrNull()
+    }
+
     private fun waitForRpc(): Boolean {
         val client = Aria2RpcClient(settings.rpcPort, settings.rpcSecret, timeoutMs = 1_000)
+        var lastError: Throwable? = null
         repeat(20) { i ->
             if (process?.isAlive != true) return false.also { Log.e(TAG, "aria2c exited before RPC") }
-            if (runCatching { client.getVersion() }.isSuccess) return true
+            val result = runCatching { client.getVersion() }
+            if (result.isSuccess) return true
+            lastError = result.exceptionOrNull()
             Thread.sleep(150L * (i + 1))
         }
-        return false.also { Log.e(TAG, "aria2c RPC did not come up") }
+        return false.also { Log.e(TAG, "aria2c RPC did not come up; last error=$lastError") }
     }
 
     private companion object {

@@ -13,6 +13,8 @@ data class Aria2Options(
     val rpcSecret: String,
     val sessionFile: String,
     val inputFile: String,
+    /** PEM CA bundle for HTTPS. Without it aria2 fails with "unable to get local issuer certificate". */
+    val caCertificate: String? = null,
     val maxConcurrentDownloads: Int = 3,
     val split: Int = 5,
     val minSplitSizeMb: Int = 1,
@@ -42,8 +44,9 @@ data class Aria2Options(
             add("continue=true")
             add("follow-torrent=false")
             add("follow-metalink=false")
-            add("quiet=true")
+            add("quiet=false")
             add("log-level=notice")
+            if (!caCertificate.isNullOrEmpty()) add("ca-certificate=$caCertificate")
             if (maxDownloadLimitKb > 0) add("max-overall-download-limit=${maxDownloadLimitKb}K")
         }
 

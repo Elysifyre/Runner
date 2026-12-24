@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  aria2's JSON-RPC runs over plain HTTP on 127.0.0.1 only. Android blocks cleartext
+  by default (API 28+), so we whitelist just the loopback hosts and keep the rest
+  of the app on HTTPS-only.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
