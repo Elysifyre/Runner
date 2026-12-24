@@ -1,5 +1,6 @@
 package com.elysifyre.runner.ui.screen
 
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -90,7 +91,15 @@ fun DownloadsScreen(
                     showAddDialog = false
                     DownloadService.start(context)
                     scope.launch(Dispatchers.IO) {
+                        // start() blocks until aria2's RPC answers, so addUri works even
+                        // when this is the first action after launch.
+                        val started = RunnerEngine.processManager.start()
+                        if (!started) {
+                            Log.e(TAG, "engine not started, cannot add $url")
+                            return@launch
+                        }
                         runCatching { RunnerEngine.repository.addUri(url) }
+                            .onFailure { Log.e(TAG, "addUri failed for $url", it) }
                     }
                 },
             )
@@ -120,3 +129,5 @@ fun DownloadsScreen(
         }
     }
 }
+
+private const val TAG = "DownloadsScreen"

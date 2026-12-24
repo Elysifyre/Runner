@@ -37,6 +37,7 @@ class Aria2ProcessManager(
      * Returns false when the binary is missing, the process exits early, or
      * the RPC never comes up.
      */
+    @Synchronized
     fun start(): Boolean {
         if (isRunning()) return true
         val exe =
@@ -95,6 +96,7 @@ class Aria2ProcessManager(
      * Stops aria2c. aria2 writes its session file on exit; we then give it a
      * moment to flush before forcing the process down.
      */
+    @Synchronized
     fun stop() {
         val p = process ?: return
         runCatching { p.destroy() } // SIGTERM: aria2 saves the session and exits

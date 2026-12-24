@@ -12,7 +12,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -52,7 +51,11 @@ class Aria2RpcClient(
     fun addUri(
         uris: List<String>,
         options: Map<String, String> = emptyMap(),
-    ): String = call("aria2.addUri", { uris.forEach { add(it) } }, options).jsonPrimitive.content
+    ): String =
+        call("aria2.addUri", {
+            // aria2.addUri takes the URIs as ONE array parameter: [token, [uri, …], options].
+            add(buildJsonArray { uris.forEach { add(it) } })
+        }, options).jsonPrimitive.content
 
     fun tellStatus(gid: String): JsonObject = call("aria2.tellStatus", { add(gid) }).jsonObject
 
@@ -119,6 +122,8 @@ class Aria2RpcClient(
                 )
             }.toString()
 
+        val bodyBytes = body.toByteArray(Charsets.UTF_8)
+
         val conn =
             (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
@@ -127,9 +132,20 @@ class Aria2RpcClient(
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "application/json")
+                // aria2's RPC rejects a chunked request body ("Parse error"), so give the
+                // body a fixed length instead of letting HttpURLConnection chunk it.
+                setFixedLengthStreamingMode(bodyBytes.size)
             }
-        conn.outputStream.use { out ->
-            OutputStreamWriter(out, Charsets.UTF_8).use { it.write(body) }
+        conn.outputStream.use { out -> out.write(bodyBytes) }
+        val code = conn.responseCode
+        if (code != HttpURLConnection.HTTP_OK) {
+            val errText =
+                conn.errorStream
+                    ?.bufferedReader()
+                    ?.use { it.readText() }
+                    .orEmpty()
+            conn.disconnect()
+            error("aria2 RPC HTTP $code for $method: $errText (request=$body)")
         }
         val text = conn.inputStream.bufferedReader().use { it.readText() }
         conn.disconnect()
