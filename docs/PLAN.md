@@ -180,20 +180,33 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
 - git 提交：`649e654`（baseline）、`924a586`（stage 1）、`6710f77`（.gitattributes）
 
 
-### 阶段 2 — aria2 引擎层（2–3 天）
-- [ ] `tools/build-aria2/`：aria2c 交叉编译脚本 + GitHub Actions 工作流（ubuntu，NDK，OpenSSL 1.1.1w）
-- [ ] 产出 ABI `libaria2c.so` → `app/src/main/jniLibs/<abi>/libaria2c.so`（建议先 arm64-v8a + x86_64）
-- [ ] `Aria2BinaryProvider`：从 `nativeLibraryDir` 取可执行路径，自检（`--version` probe）
-- [ ] `Aria2Options`：生成 `aria2.conf`（`--dir` `--rpc-listen-port` `--rpc-secret`
-  `--save-session` `--input-file` `--allow-overwrite` `--auto-file-renaming`
-  `--file-allocation=none` `--max-concurrent-downloads` `--split` 等）
-- [ ] `Aria2ProcessManager`：启动/健康检查（`aria2.getVersion`）/重启/退出清理
-- [ ] `Aria2RpcClient`：JSON-RPC over HTTP（`addUri` `tellStatus` `tellActive` `tellWaiting`
-  `tellStopped` `pause` `unpause` `remove` `getGlobalStat`）
-  - 端口 127.0.0.1、随机高端口、`--rpc-secret` 随机并存 SharedPreferences
-- [ ] `DownloadRepository`：1s 轮询 → `StateFlow<DownloadSnapshot>`（active/waiting/stopped 合并）
-- [ ] **验收**：模拟器上能用 aria2 完成一个真实 HTTP 下载（`aria2.addUri` → 进度 → 完成），
+### 阶段 2 — aria2 引擎层（进行中：代码已落地，等 CI 产出二进制做端到端验收）
+- [x] `tools/build-aria2/`：`versions.env`、`build-aria2.sh`（OpenSSL 1.1.1w + aria2 1.37.0，
+  per-ABI 独立源码副本）、`README.md`；`.github/workflows/build-aria2.yml`（ubuntu + NDK r27c）
+- [ ] 产出 ABI `libaria2c.so` → `app/src/main/jniLibs/<abi>/libaria2c.so`
+  （**未做**：本机无 `make`，走 GitHub Actions 产出）
+- [x] `Aria2BinaryProvider`：从 `nativeLibraryDir` 取可执行路径 + `--version` probe
+- [x] `Aria2Options`：生成 `aria2.conf`（`dir`/`enable-rpc`/`rpc-listen-all=false`/`rpc-listen-port`/
+  `rpc-secret`/`save-session`/`input-file`/`max-concurrent-downloads`/`split`/`min-split-size`/
+  `file-allocation=none`/`auto-file-renaming`/`allow-overwrite`/`continue`/…）
+- [x] `Aria2ProcessManager`：启动（`--conf-path`）、`aria2.getVersion` 健康检查、停止（SIGTERM → 强制）
+- [x] `Aria2RpcClient`：JSON-RPC 2.0 over HTTP（`addUri` `tellStatus` `tellActive` `tellWaiting`
+  `tellStopped` `pause` `unpause` `remove` `pauseAll` `unpauseAll`），`token:<secret>` 首参数
+- [x] `Aria2Settings`：随机高端口 + 随机 secret，存 SharedPreferences
+- [x] `DownloadRepository`（`snapshot()` 同步合并 active/waiting/stopped + globalStat）
+- [ ] **验收**：真机上用 aria2 完成一个真实 HTTP 下载（`aria2.addUri` → 进度 → 完成），
   并能暂停/恢复/删除；重启 app 后任务还在（session 恢复）
+  → **待 CI 产出 aria2c 后继续**（`tools/build-aria2/out/arm64-v8a` → `jniLibs/arm64-v8a/libaria2c.so`）
+
+**阶段 2 已验证（2026-12-25，真机 Realme RMX3366 / Android 14 / arm64）**
+- ✅ NDK r27d 工具链可用：用 `aarch64-linux-android33-clang` 编出静态 ELF → 真机运行输出 `smoke-ok 3`
+- ✅ **核心假设成立**：把该 ELF 以 `jniLibs/arm64-v8a/libaria2c.so` 打进 APK →
+  真机 `nativeLibraryDir/.../libaria2c.so` `exists=true`、`canExecute=true`，
+  且 `ProcessBuilder` 成功执行它（`--version` → `exit=0 out=smoke-ok 2`）
+  → 说明 "jniLibs/libaria2c.so 可在 nativeLibraryDir 被执行" 的 W^X 方案 **实测可行**
+- ✅ `:app:compileDebugKotlin`、`:app:assembleDebug`、`ktlintCheck` 全部 BUILD SUCCESSFUL
+- ⚠️ 本机无 `make`（Git Bash 有 nproc/perl，无 make/gcc），`build-aria2.sh` 只能在 CI 跑
+
 
 
 ### 阶段 3 — 前台服务与通知（1 天）
