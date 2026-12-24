@@ -1,0 +1,54 @@
+# Runner
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+
+**Runner** — a professional, open-source Android downloader.
+
+- **Engine**: [aria2](https://github.com/aria2/aria2) (1.37.0) — HTTP(S), FTP, BitTorrent, Metalink
+- **UI**: [COUI](https://github.com/suqi8/coui) 2.3.0 — ColorOS 17 / COUI 17 design language
+  (Compose Multiplatform 1.11.1)
+- **Kotlin** 2.4.10 · **AGP** 9.5.3 · **Gradle** 9.6.0 · **compileSdk/targetSdk** 37 ·
+  **minSdk** 33
+
+> Status: under construction. See [`docs/PLAN.md`](docs/PLAN.md) for the construction
+> checklist and the verified facts.
+
+## Build
+
+Requirements: Android SDK 37, JDK 25 (Android Studio's bundled JBR works).
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat :app:assembleDebug
+```
+
+Install on a real device (testing is on real hardware only; no emulator):
+
+```powershell
+adb -s 4165d652 install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Documentation
+
+| File | Contents |
+| --- | --- |
+| [`docs/PLAN.md`](docs/PLAN.md) | Construction checklist, Phase 0 verified facts, design constraints, milestones |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, process model, state source of truth, failure modes |
+| [`docs/OPEN-SOURCE.md`](docs/OPEN-SOURCE.md) | Licensing strategy and third-party licences |
+| [`AGENTS.md`](AGENTS.md) | Rules for AI assistants (COUI skill, build/test commands) |
+
+## aria2 engine
+
+Runner ships `aria2c` as `libaria2c.so` in `app/src/main/jniLibs/<abi>/` so Android extracts
+it into `nativeLibraryDir`, where it can be executed (Android 11+ W^X rule).
+
+- aria2 1.37.0, built with **OpenSSL 1.1.1w** (the OpenSSL 3.x static builds fail on Android with
+  `OSSL_PROVIDER_load 'legacy' failed` — see `docs/PLAN.md` §1.2).
+- Build scripts: [`tools/build-aria2/`](tools/build-aria2/) (GitHub Actions workflow included).
+- ABI: `arm64-v8a` + `x86_64`.
+
+## Licence
+
+Runner is licensed under **GPL-3.0-or-later** (`LICENSE`). It bundles aria2
+(GPL-2.0-or-later) and is built with COUI (Apache-2.0). See [`NOTICE`](NOTICE) and
+[`docs/OPEN-SOURCE.md`](docs/OPEN-SOURCE.md).

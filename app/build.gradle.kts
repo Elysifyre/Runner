@@ -2,6 +2,16 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.compose.multiplatform)
+    alias(libs.plugins.ktlint)
+}
+
+ktlint {
+    android.set(true)
+    // Compose rules from io.nlopez.compose.rules, same rule set COUI itself uses.
+    dependencies {
+        // ktlint-gradle 15.x: `ktlintRuleset` is the ruleset configuration.
+        add("ktlintRuleset", "io.nlopez.compose.rules:ktlint:0.7.0")
+    }
 }
 
 android {

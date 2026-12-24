@@ -9,8 +9,8 @@ import androidx.compose.ui.Modifier
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
 import io.github.suqi8.coui.kmp.basic.Text
-import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController
 
 @Composable
@@ -31,4 +31,3 @@ fun RunnerApp(modifier: Modifier = Modifier) {
         }
     }
 }
-
