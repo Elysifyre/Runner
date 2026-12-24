@@ -1,0 +1,65 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.compose.multiplatform)
+}
+
+android {
+    namespace = "com.elysifyre.runner"
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        applicationId = "com.elysifyre.runner"
+        // 33 is the minimum for coui-blur (ColorOS 17 material blur needs runtime shaders).
+        // The app still ships a correct opaque fallback for devices without the shader.
+        minSdk = 33
+        targetSdk = 37
+        versionCode = 1
+        versionName = "1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = true
+                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+    buildFeatures {
+        compose = true
+    }
+    packaging {
+        jniLibs {
+            // aria2c is shipped as libaria2c.so in jniLibs so Android extracts it
+            // into nativeLibraryDir, where it can be executed (API 29+ W^X rule).
+            useLegacyPackaging = true
+        }
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.activity.compose)
+
+    // COUI — ColorOS 17 component kit (Compose Multiplatform 1.11.1)
+    implementation(libs.coui.ui.android)
+    implementation(libs.coui.preference.android)
+    implementation(libs.coui.icons.android)
+    implementation(libs.coui.blur.android)
+    implementation(libs.coui.squircle.android)
+    implementation(libs.coui.nav.android)
+
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+}

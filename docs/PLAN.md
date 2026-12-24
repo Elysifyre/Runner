@@ -1,0 +1,300 @@
+# Runner — 施工清单 (Construction Checklist)
+
+> 版本: v0.2 (决策已确认，进入施工)
+> 状态: 已审核通过 · 阶段 1 进行中
+> 最后更新: 2026-12-25
+
+---
+
+## 0. 项目定位 (一句话)
+
+**Runner** 是一个专业、开源的 Android 原生下载器：以 **aria2** 为下载引擎，以 **COUI**
+(ColorOS 17 / COUI 17 设计语言，Compose Multiplatform 组件库) 为 UI，目标是
+"像系统应用一样稳、像系统应用一样美"。
+
+- 应用 ID: `com.elysifyre.runner`
+- 最低系统: Android 13 (API 33) — 由 `coui-blur` 要求决定
+- 目标系统: Android 17 (API 37)
+- 分发: GitHub Releases (APK) + F-Droid 可选
+- 许可证: **GPL-3.0-or-later**（原因见 §7 与 docs/OPEN-SOURCE.md）
+
+---
+
+## 1. Phase 0 验证结论（已实测，非推测）
+
+### 1.1 工具链 / UI 栈 — 通过
+
+| 项 | 结果 |
+| --- | --- |
+| Kotlin | **2.4.10** |
+| Compose Multiplatform (`org.jetbrains.compose`) | **1.11.1** |
+| AGP | 9.5.3 |
+| Gradle | 9.6.0 (wrapper) |
+| JDK | 25.0.4.1 (Android Studio JBR) |
+| compileSdk / targetSdk | 37 / 37 |
+| minSdk | **33**（`coui-blur-android:2.3.0` manifest 强制 >=33） |
+| COUI | `io.github.suqi8.coui.kmp:*:2.3.0`，`-android` 制品 |
+| 构建结果 | `:app:assembleDebug` **BUILD SUCCESSFUL**，APK 34.1MB |
+
+**COUI 正确的入口 API（已从字节码核实，不是猜的）:**
+
+```kotlin
+// 真实类: io.github.suqi8.coui.kmp.theme.COUIThemeKt
+val controller = remember { ThemeController(ColorSchemeMode.System) }
+COUITheme(controller = controller) { ... }
+
+COUITheme.colorScheme.labelPrimary / labelSecondary / backgroundWithCard / surface ...
+COUITheme.textStyles.bodyL / headlineS / description ...
+COUITheme.darkStyle / COUITheme.isDark / COUITheme.systemDarkStyle
+// 枚举: ColorSchemeMode.{System,Light,Dark,MonetSystem,MonetLight,MonetDark}
+// 枚举: DarkStyle.{Enhanced,Medium,Gentle}
+```
+
+> 教训记录（避免以后走歪路）：
+> - COUI 的**包名**是 `io.github.suqi8.coui.kmp.*`，不是 `top.yukonga.miuix.kmp.*`（那是 Miuix，
+>   COUI 的上游，API 名不同）。
+> - **不存在** `COUIColorSchemeMode` / `COUIPalettesController` / `COUIPalettesTheme` 这类名字。
+> - 文档里的 `Scaffold`、`TopAppBar`、`Card`、`CardListGroup`、`PreferenceCategory` 都在
+>   `io.github.suqi8.coui.kmp.basic` / `.preference` 下。
+> - **验证库 API 的可靠办法**：`javap -classpath <coui-ui-api.jar> <Class>`。
+>   api jar 在 `~/.gradle/caches/9.6.0/transforms/*/transformed/coui-ui-api.jar`。
+
+### 1.2 aria2 引擎 — 发现阻断性问题，需要决策
+
+**实测**: 把 `devgianlu/aria2-android` 的预编译 `aria2c`（v1.37.0 与 v1.35.0）推送到
+Android 13/17 模拟器并执行，**进程启动即失败**：
+
+```
+Exception caught
+Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
+```
+
+- 根因：该构建链用 **OpenSSL 3.x**（`build_openssl.sh` 用默认 openssl 子模块，且 `no-shared`
+  静态链接），aria2 启动时会 `OSSL_PROVIDER_load("legacy")`，而 `legacy` provider 是
+  运行时动态加载的模块，在静态链接的 Android 可执行文件里根本不存在 → 直接 throw。
+- 用 `OPENSSL_CONF=/dev/null` / `OPENSSL_MODULES=/system/lib64` **都无法绕过**（已实测）。
+- 官方 aria2 `Dockerfile.android` 用的是 **OpenSSL 1.1.1w**（没有 provider 机制），
+  理论上不会踩这个坑，但：
+  - 上游 Dockerfile 只编 **arm64-v8a**，且需要 Docker（本机无 Docker、无 WSL、无 NDK、无
+    cmdline-tools）。
+  - 本机没有 NDK，也没有 `sdkmanager` 可以直接装 NDK。
+
+**因此：aria2 二进制的来源必须重新决策**，三条路线（按推荐排序）：
+
+| 方案 | 做法 | 优点 | 成本/风险 |
+| --- | --- | --- | --- |
+| **A（推荐）** | **自建 aria2c**：用 NDK r27 + OpenSSL 1.1.1w，编出 4 ABI，作为项目自己维护的产物放进 `app/src/main/jniLibs/<abi>/libaria2c.so`，并写 `tools/build-aria2/` 构建脚本+文档，保证可复现 | 完全可控、可复现、可长期维护；仍是"aria2 当引擎" | 需要先在本机装 NDK，并写一套 Windows 下可跑的构建说明；一次性成本约 0.5–1 天 |
+| **B** | 用 GitHub Actions（ubuntu runner）交叉编译出 aria2c，产物放 `jniLibs/` 或 release 附件 | 不依赖 Docker，最贴近上游 Dockerfile.android | 需要 CI；本地产物通过 CI 下载/提交 |
+| **C（不推荐）** | 换成别的下载引擎（libaria2 的 JNI、或自己写 HTTP 引擎） | 避开 aria2 二进制的坑 | 违背"用 aria2 当下载引擎"的项目定义；libaria2 非线程安全且上游无 Android 构建 |
+
+> **我的建议：A + B 结合** —
+> 在 `tools/build-aria2/` 下提供一套 **GitHub Actions 工作流**（ubuntu runner，安装 NDK，
+> 编 OpenSSL 1.1.1w + aria2 1.37.0，产出 4 ABI 的 `aria2c`），把产物以 `libaria2c.so`
+> 提交到 `app/src/main/jniLibs/`（或 release 附件）。本机开发时直接复用这批产物做真机/模拟器验证。
+> 这条路线**不依赖 Docker**，可复现，且符合"专业开源"的维护要求。
+
+**已确认可用的部分**（为方案 A/B 铺路）：
+- `aria2-android` 的 `build_aria2.sh` 的 configure 参数就是官方那套（`--with-openssl
+  --with-libexpat --with-libcares --with-libz --with-libssh2 --without-sqlite3
+  --without-libxml2`），可直接复用。
+- `aria2c` 在 Android 上**可执行**已验证（`chmod 755` + 从 `/data/local/tmp` 执行时，
+  确实运行到了 aria2 的 `Platform.cc` 里，只是 OpenSSL provider 崩了）→ 说明
+  **"释放到可执行路径 + exec" 这条路本身是通的**。
+- 二进制体量参考：x86_64 = 68.5MB（含 OpenSSL 3.x 静态），arm64 = 69.1MB。**需要用
+  `llvm-strip` 剥离**后再打进 APK（预计可压到 ~10–20MB）。
+
+**风险提醒（要写进 README）**：aria2c 二进制是 GPL-2.0-or-later，随 APK 分发会遇到许可
+约束，详见 docs/OPEN-SOURCE.md。
+
+### 1.3 环境现状
+
+| 项 | 值 |
+| --- | --- |
+| AVD 可用 | `Medium_Phone_API_37.0`（x86_64）— 已在跑的模拟器实例 `emulator-5554` |
+| adb | `C:\Users\wangh\AppData\Local\Android\Sdk\platform-tools\adb.exe` |
+| Android SDK | `C:\Users\wangh\AppData\Local\Android\Sdk` |
+| JDK | `C:\Program Files\Android\Android Studio\jbr`（需设 `JAVA_HOME`） |
+| Docker / WSL / NDK / cmdline-tools | **均未安装** |
+| git | 2.56.1，但**当前目录不是 git 仓库**（需 `git init`） |
+
+---
+
+## 2. 架构（三层 + 一个引擎进程）
+
+```
+ App (Compose + COUI)
+  ui/
+   ├ theme/RunnerTheme.kt        COUITheme + ThemeController，颜色/文字统一出口
+   ├ nav/                        多页导航
+   ├ screen/home/                下载中 · 列表（TopAppBar + LazyColumn + 任务卡）
+   ├ screen/done/                已完成/历史
+   ├ screen/settings/            PreferenceCategory+Card+CardListGroup
+   └ component/                  任务卡、进度条、空态、速度/剩余时间格式化
+ domain/
+  DownloadTask / DownloadState / DownloadSpeed / Formatters
+ data/
+  aria2/
+   ├ Aria2BinaryProvider      jniLibs/libaria2c.so → nativeLibraryDir
+   ├ Aria2ProcessManager      启动/停止/健康检查/崩溃重启 + RPC 端口/secret
+   ├ Aria2RpcClient           JSON-RPC over localhost（tellActive/tellWaiting/…）
+   └ Aria2Options             生成 aria2.conf / 命令行参数
+  repo/DownloadRepository     轮询 → 合并 → StateFlow<DownloadSnapshot>
+ service/
+  DownloadService : ForegroundService   常驻通知 + 进度 + 暂停/继续 按钮
+             │ ProcessBuilder + localhost JSON-RPC (127.0.0.1:<random port>)
+             ▼
+     aria2c process  (--enable-rpc --rpc-secret=<随机> --dir=<app私有目录> …)
+```
+
+---
+
+## 3. 施工清单（按阶段，每阶段可验收）
+
+### 阶段 0（已完成）— 工具链对齐与可行性验证
+- [x] 升级 Kotlin 2.4.10 / Compose Multiplatform 1.11.1 / COUI 2.3.0（`-android` 制品）
+- [x] minSdk 调到 33（`coui-blur` 要求），`targetSdk/compileSdk 37`
+- [x] `buildFeatures.compose = true`、`packaging.jniLibs.useLegacyPackaging = true`
+- [x] 最小 COUI 页面跑通（`COUITheme` + `Scaffold` + `SmallTopAppBar` + `Text`）
+- [x] **`:app:assembleDebug` 成功**
+- [x] 发现并记录 aria2 预编译二进制在 Android 上崩（OpenSSL 3 legacy provider）→ 待决策
+- [ ] (待你确认) aria2 二进制来源决策（A/B/A+B）
+
+### 阶段 1 — 工程地基（1 天）
+- [ ] `git init`、`.gitignore` 整理、首次 commit（当前模板 + Phase0 对齐）
+- [ ] `docs/` 目录：`PLAN.md`（本文件）、`ARCHITECTURE.md`、`OPEN-SOURCE.md`
+- [ ] 建立 `README.md`（含构建方式、aria2 来源说明、许可）
+- [ ] 引入 `ktlint` / `spotless`（COUI 仓库用 spotless，按 Compose 规则）
+- [ ] 把 COUI 的 `coui-app` skill 拷进 `.claude/skills/coui-app/` 并写 `AGENTS.md` 引用它
+- [ ] 确认 `JAVA_HOME` 约定（写进 `README`）
+- [ ] **验收**：干净克隆 → `./gradlew :app:assembleDebug` 成功；`./gradlew ktlintCheck` 通过
+
+### 阶段 2 — aria2 引擎层（2–3 天）
+- [ ] `tools/build-aria2/`：aria2c 交叉编译脚本 + GitHub Actions 工作流（ubuntu，NDK，OpenSSL 1.1.1w）
+- [ ] 产出 ABI `libaria2c.so` → `app/src/main/jniLibs/<abi>/libaria2c.so`（建议先 arm64-v8a + x86_64）
+- [ ] `Aria2BinaryProvider`：从 `nativeLibraryDir` 取可执行路径，自检（`--version` probe）
+- [ ] `Aria2Options`：生成 `aria2.conf`（`--dir` `--rpc-listen-port` `--rpc-secret`
+  `--save-session` `--input-file` `--allow-overwrite` `--auto-file-renaming`
+  `--file-allocation=none` `--max-concurrent-downloads` `--split` 等）
+- [ ] `Aria2ProcessManager`：启动/健康检查（`aria2.getVersion`）/重启/退出清理
+- [ ] `Aria2RpcClient`：JSON-RPC over HTTP（`addUri` `tellStatus` `tellActive` `tellWaiting`
+  `tellStopped` `pause` `unpause` `remove` `getGlobalStat`）
+  - 端口 127.0.0.1、随机高端口、`--rpc-secret` 随机并存 SharedPreferences
+- [ ] `DownloadRepository`：1s 轮询 → `StateFlow<DownloadSnapshot>`（active/waiting/stopped 合并）
+- [ ] **验收**：模拟器上能用 aria2 完成一个真实 HTTP 下载（`aria2.addUri` → 进度 → 完成），
+  并能暂停/恢复/删除；重启 app 后任务还在（session 恢复）
+
+
+### 阶段 3 — 前台服务与通知（1 天）
+- [ ] `DownloadService`：ForegroundService（`dataSync` 类型，Android 14+ 需 `FOREGROUND_SERVICE_DATA_SYNC`）
+- [ ] 常驻通知：总进度 / 速度 / 暂停·继续·取消 按钮
+- [ ] 进程保活：`BOOT_COMPLETED` 可选、电池优化白名单引导（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）
+- [ ] 权限声明：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、
+  `FOREGROUND_SERVICE_DATA_SYNC`、`POST_NOTIFICATIONS`
+- [ ] **验收**：切到后台 10 分钟下载不被杀；通知栏按钮可控；app 被划掉后 aria2 也被正确清理
+
+### 阶段 4 — COUI 界面（2–3 天）
+按 COUI skill 的硬规则（每条都要在 commit 里体现）：
+- [ ] `RunnerTheme`：`COUITheme(controller = ThemeController(ColorSchemeMode.System))`；
+  **不硬编码任何颜色**，只用 `COUITheme.colorScheme.*` / `COUITheme.textStyles.*`
+- [ ] 页面骨架 = `Scaffold` + `TopAppBar(scrollBehavior = COUIScrollBehavior())` +
+  `LazyColumn(Modifier.overScrollVertical().nestedScroll(bar.nestedScrollConnection))`
+- [ ] **下载中页**：`LargeTopAppBar`（折叠大标题）+ 任务卡（进度条/速度/剩余/暂停/继续/删除）+ 空态
+- [ ] **已完成页**：同结构列表（打开文件/分享/删除）
+- [ ] **新建任务**：`OverlayDialog` / `OverlayBottomSheet`（**必须在 Scaffold 内**），支持
+  多行 URL 批量、剪贴板；磁力/种子放阶段 5
+- [ ] **设置页**：`PreferenceCategory + Card + CardListGroup { item { SwitchPreference /
+  ArrowPreference / OverlayDropdownPreference / SliderPreference } }`
+  （下载目录只读展示、最大并发、每任务连接数、限速、通知开关、关于）
+- [ ] 全部文案进 `composeResources/values/` 与 `values-zh/`（键加前缀），
+  **展示文本不许当 state 存**
+- [ ] blur：记录 `layerBackdrop`，给 `TopAppBarGlow` / 对话框 / 菜单 / 按钮；
+  `isRuntimeShaderSupported()` 为 false 时回退不透明；minSdk 33 已满足
+- [ ] **验收**：三页都能在模拟器上操作；暗色/亮色正确；无手写分割线/无硬编码色值；
+  `ktlintCheck` 通过；对照 `references/pitfalls.md` 逐条过一遍
+
+### 阶段 5 — 打磨与开源（2–3 天）
+- [ ] 磁力链 / `.torrent` / Metalink（aria2 `--bt-*`，`aria2.addUri` 的 magnet、`aria2.addTorrent`）
+- [ ] 导出到公共下载目录（MediaStore）/ 文件重命名 / 复制链接
+- [ ] 崩溃恢复、错误态设计（区分网络/磁盘/权限/校验失败）
+- [ ] README（架构图、构建、aria2 来源与许可、贡献指南）
+- [ ] `LICENSE`（GPL-3.0-or-later）+ `docs/OPEN-SOURCE.md` + `NOTICE`（aria2/openssl/libssh2/
+  c-ares/expat/zlib 版本与许可）
+- [ ] GitHub Actions：`assembleDebug` + `ktlintCheck` +（可选）release APK
+- [ ] Release 签名流程文档；`versionCode/versionName` 规范
+- [ ] **验收**：`./gradlew :app:assembleRelease` 成功（含 R8）；GitHub 仓库可发布
+
+---
+
+## 4. 关键设计约束（不可违反，来自 COUI skill / 实测）
+
+1. **所有 `Overlay*`（对话框/菜单/弹层）必须在 `Scaffold` 内**，否则不渲染。
+2. **不自己画分割线、不给行图标加 padding**：交给 `CardListGroup`。
+3. 颜色只从 `COUITheme.colorScheme`，文字只从 `COUITheme.textStyles`。**零硬编码色值**。
+4. 字符串放 Compose resources（`values/`、`values-zh/`），**不把展示文本当 state/键**。
+5. 列表弹层（`OverlayListPopup`）要与打开它的按钮**包在同一个 `Box`** 里，不要直接放进
+   top bar `actions` 的 `Row`。
+6. 若用带搜索的 top bar，必须是 `TopAppBarSearchBar` + `rememberTopAppBarSearchState`
+   的联动方案，不要静态 slot 自己过滤。
+7. aria2 只认**真实文件路径**：默认下载目录 = `context.getExternalFilesDir(DIRECTORY_DOWNLOADS)`，
+   绝不传 `content://`。
+8. RPC 只绑 127.0.0.1、随机端口 + 随机 `rpc-secret`，**`--rpc-listen-all` 必须 false**。
+9. 状态的**唯一真相源是 aria2**（`--save-session` / `--input-file` 恢复），UI 只做轮询合并，
+   不在本地维护一份「会和 aria2 对不上」的任务表。
+10. `aria2c` 以 `libaria2c.so` 放 `jniLibs/<abi>/`（`useLegacyPackaging = true`），运行时用
+    `nativeLibraryDir/libaria2c.so` 启动（Android 11+ 的 W^X 规则）。
+
+---
+
+## 5. 里程碑（可发布）
+
+| 里程碑 | 内容 | 估算 |
+| --- | --- | --- |
+| **M1 · 引擎跑通** | 阶段 1–2 完成；能在模拟器里 aria2 下载真实文件 | 3–4 天 |
+| **M2 · 可用下载器** | 阶段 3–4；三页 COUI UI + 前台服务 | 3–4 天 |
+| **M3 · 开源首发 v0.1** | 阶段 5；README/许可/CI/release | 2–3 天 |
+
+---
+
+## 6. 验证/测试策略
+
+- **单测**（JUnit4）：`Aria2RpcClient` 的 JSON-RPC 序列化/反序列化（本地 fake HttpHandler /
+  假 server），`Aria2Options` 参数拼装，格式化工具
+- **仪器/模拟器测试**：引擎层（aria2 进程）用 `Medium_Phone_API_37.0` 真机验证；UI 用模拟器
+  手工走查（COUI 组件、blur、暗色）；可加 Compose UI test，但注意与 COUI 测试稳定性
+- **CI**：GitHub Actions `ubuntu-latest`，`./gradlew assembleDebug ktlintCheck test`
+  + `tools/build-aria2` 工作流
+
+---
+
+## 7. 开源与合规（摘要，详见 docs/OPEN-SOURCE.md）
+
+- **Runner 自身代码**：**GPL-3.0-or-later**。理由：要随 APK 分发 `aria2c`
+  (GPL-2.0-or-later)，最省事、最清晰的组合就是整项目 GPL-3.0（与 Aria2Android/Aria2App
+  同路线）。**COUI 是 Apache-2.0**，GPL-3.0 项目可以包含 Apache-2.0 代码。
+- 必须保留 aria2 / OpenSSL / libssh2 / c-ares / expat / zlib 的版权与许可声明
+  （`NOTICE` + `docs/OPEN-SOURCE.md` + 关于页里放许可入口）。
+- README 必须写明 aria2 源码版本（1.37.0）与自建方式（`tools/build-aria2/README.md`）。
+- 若将来想改成"让用户自行下载 aria2c"（规避随包分发），可再评估，但不是首发方案。
+
+---
+
+## 8. 决策记录（已确认，2026-12-25）
+
+| # | 决策点 | 结论 |
+| --- | --- | --- |
+| 1 | **aria2 二进制来源** | **A + B**：`tools/build-aria2/` 提供 GitHub Actions 工作流（ubuntu + NDK + OpenSSL 1.1.1w + aria2 1.37.0）产出 ABI 的 `aria2c`；产物以 `libaria2c.so` 落到 `app/src/main/jniLibs/<abi>/` |
+| 2 | **许可证** | **GPL-3.0-or-later** |
+| 3 | **minSdk** | **33**（已落地） |
+| 4 | **ABI 列表** | **`arm64-v8a` + `x86_64`**（真机 + 模拟器） |
+| 5 | **v0.1 范围** | 只做 **HTTP(S) / FTP 直链**；磁力/种子放 **v0.2** |
+
+### 测试设备约定（已确认）
+
+- **只用真机测试**，不使用 Android 模拟器（用户已连接真机，模拟器太卡）。
+- 真机：**Realme RMX3366** — `arm64-v8a`、**Android 14 (API 34)**。
+  `adb -s 4165d652 ...`（`serial = 4165d652`）。
+- 含义：
+  - aria2c 必须包含 **arm64-v8a**；
+  - 真机 API 34 ≥ minSdk 33，可正常安装；
+  - 构建/安装验证命令一律带 `-s 4165d652`。
+
