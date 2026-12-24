@@ -1,0 +1,12 @@
+# Normalize all text files to LF in the repository; checkout uses the platform default.
+* text=auto
+
+# Keep the shell wrapper LF even on Windows checkouts.
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+
+# Binary artifacts
+*.jar binary
+*.webp binary
+*.png binary
+*.so binary
