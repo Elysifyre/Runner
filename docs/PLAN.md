@@ -157,16 +157,28 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
 - [x] 最小 COUI 页面跑通（`COUITheme` + `Scaffold` + `SmallTopAppBar` + `Text`）
 - [x] **`:app:assembleDebug` 成功**
 - [x] 发现并记录 aria2 预编译二进制在 Android 上崩（OpenSSL 3 legacy provider）→ 待决策
-- [ ] (待你确认) aria2 二进制来源决策（A/B/A+B）
+- [x] aria2 二进制来源决策：**A+B**（已确认，见 §8）
 
-### 阶段 1 — 工程地基（1 天）
-- [ ] `git init`、`.gitignore` 整理、首次 commit（当前模板 + Phase0 对齐）
-- [ ] `docs/` 目录：`PLAN.md`（本文件）、`ARCHITECTURE.md`、`OPEN-SOURCE.md`
-- [ ] 建立 `README.md`（含构建方式、aria2 来源说明、许可）
-- [ ] 引入 `ktlint` / `spotless`（COUI 仓库用 spotless，按 Compose 规则）
-- [ ] 把 COUI 的 `coui-app` skill 拷进 `.claude/skills/coui-app/` 并写 `AGENTS.md` 引用它
-- [ ] 确认 `JAVA_HOME` 约定（写进 `README`）
-- [ ] **验收**：干净克隆 → `./gradlew :app:assembleDebug` 成功；`./gradlew ktlintCheck` 通过
+### 阶段 1（已完成）— 工程地基
+- [x] `git init`（`main` 分支，首次 commit `649e654`：模板 + Phase 0 对齐）
+- [x] `docs/`：`PLAN.md`、`ARCHITECTURE.md`、`OPEN-SOURCE.md`
+- [x] `README.md`（构建方式、aria2 来源、许可）
+- [x] `ktlint`（`ktlint-gradle 15.0.1`）+ `io.nlopez.compose.rules:0.7.0`，
+      规则对齐 COUI 的 `module.spotless.gradle.kts`（`ktlintRuleset` configuration、
+      `ktlint_function_naming_ignore_when_annotated_with=Composable` 等）→
+      `./gradlew ktlintCheck` **BUILD SUCCESSFUL**
+- [x] COUI `coui-app` skill 拷入 `.claude/skills/coui-app/`（SKILL.md + 4 个 references）
+- [x] `AGENTS.md` 引用 skill、写明构建/真机测试命令
+- [x] `JAVA_HOME` 约定写进 `README.md`
+- [x] `.editorconfig` + `.gitattributes`（`* text=auto`，LF 规范化）
+
+**阶段 1 验收记录（2026-12-25）**
+- `./gradlew :app:assembleDebug` → **BUILD SUCCESSFUL**（36 tasks）
+- `./gradlew ktlintCheck` → **BUILD SUCCESSFUL**
+- 真机安装 → `adb -s 4165d652 install -r app-debug.apk` **Success**
+- 真机启动 → `topResumedActivity = com.elysifyre.runner/.MainActivity`（COUI 页面渲染，无 FATAL）
+- git 提交：`649e654`（baseline）、`924a586`（stage 1）、`6710f77`（.gitattributes）
+
 
 ### 阶段 2 — aria2 引擎层（2–3 天）
 - [ ] `tools/build-aria2/`：aria2c 交叉编译脚本 + GitHub Actions 工作流（ubuntu，NDK，OpenSSL 1.1.1w）
