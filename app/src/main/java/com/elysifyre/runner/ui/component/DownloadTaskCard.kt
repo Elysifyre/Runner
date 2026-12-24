@@ -1,0 +1,121 @@
+package com.elysifyre.runner.ui.component
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.elysifyre.runner.R
+import com.elysifyre.runner.domain.DownloadStatus
+import com.elysifyre.runner.domain.DownloadTask
+import com.elysifyre.runner.domain.Formatters
+import io.github.suqi8.coui.kmp.basic.Card
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
+import io.github.suqi8.coui.kmp.basic.Text
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.Pause
+import io.github.suqi8.coui.kmp.icon.extended.Play
+import io.github.suqi8.coui.kmp.theme.COUITheme
+
+/**
+ * One download row: name, progress, speed, and pause/resume/remove actions.
+ *
+ * A COUI `Card` with 16dp page padding (the page gives the gap).
+ */
+@Composable
+fun DownloadTaskCard(
+    task: DownloadTask,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = COUITheme.colorScheme
+    val texts = COUITheme.textStyles
+
+    Card(modifier = modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.name,
+                        color = colors.labelPrimary,
+                        style = texts.bodyL,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.size(2.dp))
+                    Text(
+                        text = statusLine(task),
+                        color = colors.labelSecondary,
+                        style = texts.bodyS,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                    IconButton(onClick = onPause) {
+                        Icon(
+                            imageVector = COUIIcons.Pause,
+                            contentDescription = null,
+                            tint = colors.labelPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                } else if (task.status == DownloadStatus.Paused) {
+                    IconButton(onClick = onResume) {
+                        Icon(
+                            imageVector = COUIIcons.Play,
+                            contentDescription = null,
+                            tint = colors.labelPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = onRemove) {
+                    Icon(
+                        imageVector = COUIIcons.Delete,
+                        contentDescription = null,
+                        tint = colors.labelSecondary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.size(10.dp))
+            LinearProgressIndicator(
+                progress = task.progress,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun statusLine(task: DownloadTask): String =
+    when (task.status) {
+        DownloadStatus.Active ->
+            "${Formatters.bytes(task.completedLength)} / ${Formatters.bytes(task.totalLength)}" +
+                "  ${Formatters.speed(task.downloadSpeed)}"
+        DownloadStatus.Waiting -> stringResource(R.string.downloads_status_waiting)
+        DownloadStatus.Paused -> stringResource(R.string.downloads_status_paused)
+        DownloadStatus.Error -> task.errorMessage ?: stringResource(R.string.downloads_status_error)
+        DownloadStatus.Complete ->
+            stringResource(R.string.downloads_status_complete) + "  " + Formatters.bytes(task.totalLength)
+        DownloadStatus.Removed -> stringResource(R.string.downloads_status_removed)
+    }

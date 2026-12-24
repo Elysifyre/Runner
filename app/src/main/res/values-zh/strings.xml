@@ -10,4 +10,59 @@
     <string name="notif_action_pause">全部暂停</string>
     <string name="notif_action_resume">全部开始</string>
     <string name="notif_action_stop">停止</string>
+
+    <!-- 标签 -->
+    <string name="tab_downloads">下载</string>
+    <string name="tab_completed">已完成</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- 下载页 -->
+    <string name="downloads_title">下载</string>
+    <string name="downloads_empty_title">暂无下载</string>
+    <string name="downloads_empty_summary">点击 + 添加一个链接</string>
+    <string name="downloads_pause_all">全部暂停</string>
+    <string name="downloads_resume_all">全部开始</string>
+    <string name="downloads_add">添加下载</string>
+    <string name="downloads_progress">%1$s / %2$s</string>
+    <string name="downloads_speed">%1$s</string>
+    <string name="downloads_status_waiting">等待中</string>
+    <string name="downloads_status_paused">已暂停</string>
+    <string name="downloads_status_error">出错</string>
+    <string name="downloads_status_complete">已完成</string>
+    <string name="downloads_status_removed">已移除</string>
+    <string name="downloads_action_pause">暂停</string>
+    <string name="downloads_action_resume">继续</string>
+    <string name="downloads_action_remove">删除</string>
+
+    <!-- 已完成页 -->
+    <string name="completed_title">已完成</string>
+    <string name="completed_empty_title">还没有记录</string>
+    <string name="completed_empty_summary">完成的下载会出现在这里</string>
+
+    <!-- 添加下载 -->
+    <string name="add_title">添加下载</string>
+    <string name="add_label">链接</string>
+    <string name="add_placeholder">https://example.com/file.zip</string>
+    <string name="add_confirm">下载</string>
+    <string name="add_cancel">取消</string>
+    <string name="add_error_invalid">请输入有效的链接</string>
+    <string name="add_success">已添加</string>
+
+    <!-- 设置页 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_section_download">下载</string>
+    <string name="settings_download_dir">下载目录</string>
+    <string name="settings_blur">材质模糊</string>
+    <string name="settings_blur_summary">COUI 17 玻璃效果（需要运行时着色器）</string>
+    <string name="settings_max_concurrent">并行下载数</string>
+    <string name="settings_max_concurrent_summary">同时下载的任务数量</string>
+    <string name="settings_section_about">关于</string>
+    <string name="settings_version">版本</string>
+    <string name="settings_engine">引擎</string>
+    <string name="settings_engine_summary">aria2 1.37.0</string>
+    <string name="settings_open_source">开源许可</string>
+
+    <string name="common_ok">确定</string>
+    <string name="common_cancel">取消</string>
 </resources>
+

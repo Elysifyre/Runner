@@ -10,4 +10,59 @@
     <string name="notif_action_pause">Pause all</string>
     <string name="notif_action_resume">Resume all</string>
     <string name="notif_action_stop">Stop</string>
+
+    <!-- Tabs -->
+    <string name="tab_downloads">Downloads</string>
+    <string name="tab_completed">Completed</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Downloads page -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_empty_title">No downloads</string>
+    <string name="downloads_empty_summary">Tap + to add a URL</string>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_add">Add download</string>
+    <string name="downloads_progress">%1$s / %2$s</string>
+    <string name="downloads_speed">%1$s</string>
+    <string name="downloads_status_waiting">Waiting</string>
+    <string name="downloads_status_paused">Paused</string>
+    <string name="downloads_status_error">Error</string>
+    <string name="downloads_status_complete">Completed</string>
+    <string name="downloads_status_removed">Removed</string>
+    <string name="downloads_action_pause">Pause</string>
+    <string name="downloads_action_resume">Resume</string>
+    <string name="downloads_action_remove">Remove</string>
+
+    <!-- Completed page -->
+    <string name="completed_title">Completed</string>
+    <string name="completed_empty_title">Nothing here yet</string>
+    <string name="completed_empty_summary">Finished downloads appear here</string>
+
+    <!-- Add download -->
+    <string name="add_title">Add download</string>
+    <string name="add_label">URL</string>
+    <string name="add_placeholder">https://example.com/file.zip</string>
+    <string name="add_confirm">Download</string>
+    <string name="add_cancel">Cancel</string>
+    <string name="add_error_invalid">Enter a valid URL</string>
+    <string name="add_success">Added</string>
+
+    <!-- Settings page -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_download">Download</string>
+    <string name="settings_download_dir">Download folder</string>
+    <string name="settings_blur">Material blur</string>
+    <string name="settings_blur_summary">COUI 17 glass effect (needs runtime shaders)</string>
+    <string name="settings_max_concurrent">Parallel downloads</string>
+    <string name="settings_max_concurrent_summary">Items downloaded at the same time</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_engine">Engine</string>
+    <string name="settings_engine_summary">aria2 1.37.0</string>
+    <string name="settings_open_source">Licences</string>
+
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Cancel</string>
 </resources>
+
