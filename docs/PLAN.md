@@ -206,6 +206,17 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
   → 说明 "jniLibs/libaria2c.so 可在 nativeLibraryDir 被执行" 的 W^X 方案 **实测可行**
 - ✅ `:app:compileDebugKotlin`、`:app:assembleDebug`、`ktlintCheck` 全部 BUILD SUCCESSFUL
 - ⚠️ 本机无 `make`（Git Bash 有 nproc/perl，无 make/gcc），`build-aria2.sh` 只能在 CI 跑
+- ❌ **Windows 本地构建已尝试并放弃**（记录避免重复踩坑）：
+  - 已装 NDK r27d（`sdkmanager` 装到 `...\Sdk\ndk\27.3.13750724`），已装 cmdline-tools；
+  - 下载了 w64devkit（自带 `make`），但 OpenSSL 1.1.1w 的 `Configure` 在
+    `Configurations/15-android.conf:106` 用 `which("clang")` 判断 NDK clang，
+    Windows 上 `IPC::Cmd` 不可用（Git Bash perl 缺 `Locale::Maketext::Simple`）导致
+    回退分支路径不匹配 → 误走 gcc 分支报 `no NDK aarch64-linux-android-gcc on $PATH`；
+    另外 NDK 在 Windows 上编译器是 `.cmd` 包装器、缺 autotools，链路脆弱。
+  - **结论：aria2c 只在 GitHub Actions（ubuntu）里构建**（`.github/workflows/build-aria2.yml`）。
+  - **下一步（需要你）**：把项目推到 GitHub 后，在 Actions 页手动触发 `build-aria2`，
+    下载 `aria2c-android` artifact，解出 `arm64-v8a` / `x86_64` 两个文件，
+    分别放到 `app/src/main/jniLibs/<abi>/libaria2c.so`，然后重新 build + 真机验证。
 
 
 
