@@ -87,6 +87,14 @@
     <string name="detail_path">文件</string>
     <string name="detail_uri">链接</string>
     <string name="detail_error">错误信息</string>
+<string name="detail_section_overview">概览</string>
+<string name="detail_section_info">信息</string>
+<string name="detail_section_actions">动作</string>
+<string name="detail_tag">标签</string>
+<string name="detail_checksum">校验和</string>
+<string name="detail_eta">剩 %1$s</string>
+<string name="stats_today">今日 ↓ %1$s  ↑ %2$s</string>
+<string name="stats_total">累计 ↓ %1$s  ↑ %2$s</string>
     <string name="rename_title">重命名</string>
     <string name="rename_summary">这个下载保存到磁盘时使用的名字</string>
     <string name="rename_label">文件名</string>

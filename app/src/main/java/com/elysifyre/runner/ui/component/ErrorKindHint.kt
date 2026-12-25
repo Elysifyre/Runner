@@ -15,7 +15,7 @@ import com.elysifyre.runner.domain.DownloadTask
  */
 @Composable
 fun errorKindHint(task: DownloadTask): String? =
-    when (DownloadErrors.kindOf(task.errorCode)) {
+    when (DownloadErrors.kindOf(task.errorCode, task.errorMessage)) {
         DownloadErrorKind.Network -> stringResource(R.string.error_kind_network)
         DownloadErrorKind.NotFound -> stringResource(R.string.error_kind_not_found)
         DownloadErrorKind.Storage -> stringResource(R.string.error_kind_storage)

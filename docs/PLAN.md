@@ -399,9 +399,18 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] 标签写入：批量「标签」→ `NameDialog`（留空清除）→ `TagStore.setTag`；标签展示留到详情页
 - 真机验证：两个任务（一个 paused、一个 404 失败）→ chip 过滤、分组计数、选择模式「已选 1 项」、批量标签写入
   `runner-state.json`（`{"tags":{"c53e…":"test"},"addedAt":{…}}`）
-- [ ] 全屏任务详情页（替换 `TaskDetailDialog`）：概览 / 信息（校验和、连接数、标签编辑、置顶、换招重试）/ sparkline / 动作
-- [ ] 统计：累计上下行、今日流量、60 s sparkline（Canvas）
-- [ ] 历史：完成/失败记录上限 200，自动清最旧 + 清空
+- [x] 全屏任务详情页（`ui/screen/TaskDetailScreen`，替换 `TaskDetailDialog`，下载页与已完成页共用）：概览（进度条 /
+      速度 / 剩余时间 / 60 s sparkline）/ 信息（状态、文件、链接（点按复制）、连接数、校验和、标签（点按编辑）、错误信息）/
+      动作（按状态给出：暂停·继续 / 重试 / 少连接数重试 / 1 分钟后重试 / 限速 / 重命名 / 置顶 / 复制链接 / 删除）；
+      `DownloadTask.checksum` 映射 aria2 的 `checksum`；改名 / 限速 / 标签三个对话框抽成 `TaskDialogs` 两页共用
+- [x] 统计：`domain/TrafficStats`（今日 + 累计，`plus` 纯函数，`TrafficStatsTest` 4 个用例）+ `data/StatsStore`
+      （`filesDir/stats.json`，进程内单例，服务每秒累加、每 30 次落盘 + 服务销毁时 `flush`）；
+      下载页顶部卡片显示 今日 / 累计 上下行 + 最近 60 s 速度 sparkline（`ui/component/Sparkline`，Canvas）
+- [x] 历史：`DownloadRepository.HISTORY_LIMIT = 200`（`tellStopped(0, 201)`）+ 服务轮询 `trimHistory`
+      （`domain/History.excess`，`HistoryTest` 3 个用例）自动清最旧；「已完成」页原有「清空」按钮
+- 真机验证：分享 `https://example.com/` → 下载完成 → 统计卡 `今日 ↓ 9.8 KB`、`files/stats.json`
+  `{"day":"2026-12-26","todayDown":9616,…}`；失败任务详情页（概览 / 信息 / 动作：重试、少连接数重试、1 分钟后重试、限速、
+  复制链接、删除）、已完成任务详情页（复制链接、删除）、系统返回键回到列表
 
 **12.8 其它**
 - [ ] 剪贴板按钮（去掉 `AddTaskDialog` 自动预填，改显式「用剪贴板链接」）

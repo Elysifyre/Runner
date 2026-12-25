@@ -47,6 +47,7 @@ object Aria2TaskMapper {
             errorMessage = str("errorMessage").ifEmpty { null },
             numConnections = num("connections").toInt(),
             isTorrent = obj.containsKey("bittorrent"),
+            checksum = str("checksum"),
         )
     }
 }
@@ -63,7 +64,9 @@ class DownloadRepository(
     fun snapshot(): DownloadSnapshot {
         val active = runCatching { client.tellActive().map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
         val waiting = runCatching { client.tellWaiting(0, 100).map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
-        val stoppedAll = runCatching { client.tellStopped(0, 100).map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
+        val stoppedAll =
+            runCatching { client.tellStopped(0, HISTORY_LIMIT + 1).map(Aria2TaskMapper::map) }
+                .getOrDefault(emptyList())
         // `aria2.remove` on a running task leaves it in tellStopped as "removed". Runner shows
         // only complete and failed tasks, so those records are invisible — drop them instead
         // of letting them pile up in aria2's (capped) result list.
@@ -228,7 +231,10 @@ class DownloadRepository(
         return option?.let { SpeedLimits.kbPerSecond(it) }
     }
 
-    private companion object {
-        const val TAG = "DownloadRepository"
+    companion object {
+        /** How many finished / failed records the app keeps; the service trims the rest. */
+        const val HISTORY_LIMIT = 200
+
+        private const val TAG = "DownloadRepository"
     }
 }

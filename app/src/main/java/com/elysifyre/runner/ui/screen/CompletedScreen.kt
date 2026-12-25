@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.MediaStoreExporter
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.data.TagStore
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.TaskFilter
@@ -30,7 +31,6 @@ import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
-import com.elysifyre.runner.ui.component.TaskDetailDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
@@ -75,11 +75,31 @@ fun CompletedScreen(
         scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.downloads_link_copied)) }
     }
 
-    // The dialog follows the task, so a rename or a delete is reflected while it is open.
+    // The page follows the task, so a delete is reflected while it is open.
     val detailTask =
         detailTarget?.let { target ->
             snapshot.completed.firstOrNull { it.gid == target.gid } ?: target
         }
+
+    // The detail page replaces the whole screen while a task is open.
+    if (detailTask != null) {
+        val task = detailTask
+        val tagStore = remember(context) { TagStore(context) }
+        TaskDetailScreen(
+            task = task,
+            tag = tagStore.tagOf(task.gid),
+            onBack = { detailTarget = null },
+            onCopyLink = { copyLink(task) },
+            onRemove = {
+                detailTarget = null
+                scope.launch(Dispatchers.IO) {
+                    runCatching { RunnerEngine.repository.removeCompleted(task.gid) }
+                        .onFailure { Log.e(TAG, "remove completed failed for ${task.gid}", it) }
+                }
+            },
+        )
+        return
+    }
 
     CouiPage(
         title = stringResource(R.string.completed_title),
@@ -173,10 +193,6 @@ fun CompletedScreen(
                         }
                     }
                 },
-            )
-            TaskDetailDialog(
-                task = detailTask,
-                onDismiss = { detailTarget = null },
             )
             ConfirmDialog(
                 show = confirmClearAll,

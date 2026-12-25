@@ -87,6 +87,14 @@
     <string name="detail_path">File</string>
     <string name="detail_uri">Link</string>
     <string name="detail_error">Error</string>
+<string name="detail_section_overview">Overview</string>
+<string name="detail_section_info">Information</string>
+<string name="detail_section_actions">Actions</string>
+<string name="detail_tag">Tag</string>
+<string name="detail_checksum">Checksum</string>
+<string name="detail_eta">%1$s left</string>
+<string name="stats_today">Today ↓ %1$s  ↑ %2$s</string>
+<string name="stats_total">Total ↓ %1$s  ↑ %2$s</string>
     <string name="rename_title">Rename</string>
     <string name="rename_summary">The name this download is saved under</string>
     <string name="rename_label">File name</string>

@@ -20,6 +20,8 @@ data class DownloadTask(
     val errorMessage: String? = null,
     val numConnections: Int = 0,
     val isTorrent: Boolean = false,
+    /** aria2's `checksum`, e.g. `sha-256=…`; empty when there is none. */
+    val checksum: String = "",
 ) {
     /** 0f..1f; 0 when aria2 does not know the total length yet. */
     val progress: Float

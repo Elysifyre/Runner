@@ -5,10 +5,13 @@ import android.util.Log
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +35,7 @@ import com.elysifyre.runner.data.DownloadFiles
 import com.elysifyre.runner.data.PickedFileKind
 import com.elysifyre.runner.data.PickedFiles
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.data.StatsStore
 import com.elysifyre.runner.data.TagStore
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
@@ -47,8 +51,9 @@ import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
-import com.elysifyre.runner.ui.component.TaskDetailDialog
+import com.elysifyre.runner.ui.component.Sparkline
 import com.elysifyre.runner.ui.component.TaskSpeedLimitDialog
+import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.Chip
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
@@ -112,10 +117,14 @@ fun DownloadsScreen(
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     val tagStore = remember(context) { TagStore(context) }
+    val statsStore = remember(context) { StatsStore.get(context) }
+    var speedHistory by remember { mutableStateOf(listOf<Long>()) }
 
     // Remember when each task was first seen (for "newest first" sorting) and drop the records of
-    // tasks aria2 no longer lists. Both calls are no-ops when nothing changed.
+    // tasks aria2 no longer lists. Both calls are no-ops when nothing changed. The same snapshot
+    // feeds the speed sparkline: one point per poll.
     LaunchedEffect(snapshot) {
+        speedHistory = (speedHistory + snapshot.globalDownloadSpeed).takeLast(SPEED_HISTORY)
         val live = (snapshot.running + snapshot.stopped).map { it.gid }
         withContext(Dispatchers.IO) {
             tagStore.rememberSeen(live, System.currentTimeMillis())
@@ -276,6 +285,107 @@ fun DownloadsScreen(
         detailTarget?.let { target ->
             (snapshot.running + snapshot.failed).firstOrNull { it.gid == target.gid } ?: target
         }
+
+    // The detail page replaces the whole screen while a task is open; its dialogs live in its
+    // own Scaffold so they keep the page backdrop.
+    if (detailTask != null) {
+        val task = detailTask
+        TaskDetailScreen(
+            task = task,
+            tag = tagStore.tagOf(task.gid),
+            onBack = { detailTarget = null },
+            speedHistory = speedHistory,
+            onPause =
+                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                    { taskAction(task, "pause") { RunnerEngine.repository.pause(task.gid) } }
+                } else {
+                    null
+                },
+            onResume =
+                if (task.status == DownloadStatus.Paused) {
+                    { taskAction(task, "unpause") { RunnerEngine.repository.unpause(task.gid) } }
+                } else {
+                    null
+                },
+            onRetry =
+                if (task.status == DownloadStatus.Error) {
+                    { taskAction(task, "retry") { RunnerEngine.repository.retry(task) } }
+                } else {
+                    null
+                },
+            onRename = if (canRename(task)) ({ renameTarget = task }) else null,
+            onSpeedLimit =
+                if (task.status != DownloadStatus.Complete && task.status != DownloadStatus.Removed) {
+                    { speedLimitTarget = task }
+                } else {
+                    null
+                },
+            onMoveToTop =
+                if (snapshot.waiting.indexOfFirst { it.gid == task.gid } > 0) {
+                    { taskAction(task, "moveToTop") { RunnerEngine.repository.moveToTop(task.gid) } }
+                } else {
+                    null
+                },
+            onRetryFewerConnections =
+                if (task.status == DownloadStatus.Error && task.uri.isNotBlank()) {
+                    {
+                        addWithEngine("fewer connections ${task.gid}") {
+                            RunnerEngine.repository.retry(task, TaskOptions(split = 1, maxConnectionPerServer = 1))
+                        }
+                    }
+                } else {
+                    null
+                },
+            onRetryLater =
+                if (task.status == DownloadStatus.Error && task.uri.isNotBlank()) {
+                    {
+                        DownloadService.start(context)
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                if (!RunnerEngine.processManager.start()) return@runCatching
+                                val gid = RunnerEngine.repository.retry(task, TaskOptions(paused = true))
+                                DownloadService.scheduleResume(gid, RETRY_LATER_MS)
+                            }.onFailure { Log.e(TAG, "retry later failed for ${task.gid}", it) }
+                        }
+                    }
+                } else {
+                    null
+                },
+            onCopyLink = { copyLink(task) },
+            onEditTag = { tagTargets = listOf(task) },
+            onRemove = {
+                if (task.status == DownloadStatus.Error) {
+                    taskAction(task, "remove") { RunnerEngine.repository.removeCompleted(task.gid) }
+                } else {
+                    taskAction(task, "remove") { RunnerEngine.repository.remove(task.gid) }
+                }
+                detailTarget = null
+            },
+            overlays = {
+                TaskDialogs(
+                    renameTarget = renameTarget,
+                    speedLimitTarget = speedLimitTarget,
+                    tagTargets = tagTargets,
+                    onRenameDismiss = { renameTarget = null },
+                    onRenameConfirm = { target, newName ->
+                        renameTarget = null
+                        renameDownload(target, newName)
+                    },
+                    onSpeedLimitDismiss = { speedLimitTarget = null },
+                    onSpeedLimitSelect = { target, kb ->
+                        speedLimitTarget = null
+                        taskAction(target, "speed limit") { RunnerEngine.repository.setTaskSpeedLimit(target.gid, kb) }
+                    },
+                    onTagDismiss = { tagTargets = null },
+                    onTagConfirm = { targets, value ->
+                        tagTargets = null
+                        scope.launch(Dispatchers.IO) { targets.forEach { tagStore.setTag(it.gid, value) } }
+                    },
+                )
+            },
+        )
+        return
+    }
 
     val sortItems =
         listOf(
@@ -454,98 +564,31 @@ fun DownloadsScreen(
                     addPickedFile(uri)
                 },
             )
-            TaskDetailDialog(
-                task = detailTask,
-                onDismiss = { detailTarget = null },
-                onRename =
-                    detailTask
-                        ?.takeIf { canRename(it) }
-                        ?.let { task ->
-                            {
-                                detailTarget = null
-                                renameTarget = task
-                            }
-                        },
-                onSpeedLimit =
-                    detailTask
-                        ?.takeIf {
-                            it.status != DownloadStatus.Complete && it.status != DownloadStatus.Removed
-                        }?.let { task ->
-                            {
-                                detailTarget = null
-                                speedLimitTarget = task
-                            }
-                        },
-                onMoveToTop =
-                    detailTask
-                        ?.takeIf { task -> snapshot.waiting.indexOfFirst { it.gid == task.gid } > 0 }
-                        ?.let { task ->
-                            {
-                                detailTarget = null
-                                scope.launch(Dispatchers.IO) {
-                                    runCatching { RunnerEngine.repository.moveToTop(task.gid) }
-                                        .onFailure { Log.e(TAG, "moveToTop failed for ${task.gid}", it) }
-                                }
-                            }
-                        },
-                onRetryFewerConnections =
-                    detailTask
-                        ?.takeIf { it.status == DownloadStatus.Error && it.uri.isNotBlank() }
-                        ?.let { task ->
-                            {
-                                detailTarget = null
-                                addWithEngine("fewer connections ${task.gid}") {
-                                    RunnerEngine.repository.retry(
-                                        task,
-                                        TaskOptions(split = 1, maxConnectionPerServer = 1),
-                                    )
-                                }
-                            }
-                        },
-                onRetryLater =
-                    detailTask
-                        ?.takeIf { it.status == DownloadStatus.Error && it.uri.isNotBlank() }
-                        ?.let { task ->
-                            {
-                                detailTarget = null
-                                DownloadService.start(context)
-                                scope.launch(Dispatchers.IO) {
-                                    runCatching {
-                                        if (!RunnerEngine.processManager.start()) return@runCatching
-                                        val gid = RunnerEngine.repository.retry(task, TaskOptions(paused = true))
-                                        DownloadService.scheduleResume(gid, RETRY_LATER_MS)
-                                    }.onFailure { Log.e(TAG, "retry later failed for ${task.gid}", it) }
-                                }
-                            }
-                        },
-            )
-            TaskSpeedLimitDialog(
-                task = speedLimitTarget,
-                onDismiss = { speedLimitTarget = null },
-                onSelect = { kb ->
-                    val task = speedLimitTarget
+            TaskDialogs(
+                renameTarget = renameTarget,
+                speedLimitTarget = speedLimitTarget,
+                tagTargets = tagTargets,
+                onRenameDismiss = { renameTarget = null },
+                onRenameConfirm = { task, newName ->
+                    renameTarget = null
+                    renameDownload(task, newName)
+                },
+                onSpeedLimitDismiss = { speedLimitTarget = null },
+                onSpeedLimitSelect = { task, kb ->
                     speedLimitTarget = null
-                    if (task != null) {
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
-                                .onFailure { Log.e(TAG, "speed limit failed for ${task.gid}", it) }
-                        }
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
+                            .onFailure { Log.e(TAG, "speed limit failed for ${task.gid}", it) }
                     }
                 },
-            )
-            NameDialog(
-                title = stringResource(R.string.rename_title),
-                summary = stringResource(R.string.rename_summary),
-                label = stringResource(R.string.rename_label),
-                confirmText = stringResource(R.string.rename_confirm),
-                initialName = renameTarget?.name,
-                onDismiss = { renameTarget = null },
-                onConfirm = { newName ->
-                    val task = renameTarget
-                    renameTarget = null
-                    if (task != null) renameDownload(task, newName)
+                onTagDismiss = { tagTargets = null },
+                onTagConfirm = { targets, value ->
+                    tagTargets = null
+                    scope.launch(Dispatchers.IO) {
+                        targets.forEach { tagStore.setTag(it.gid, value) }
+                    }
+                    clearSelection()
                 },
-                isValid = DownloadFiles::isValidName,
             )
             OverlaySingleChoiceDialog(
                 show = showSortDialog,
@@ -570,25 +613,6 @@ fun DownloadsScreen(
                 },
                 title = stringResource(R.string.downloads_batch_speed_limit),
                 onDismissRequest = { batchSpeedLimit = false },
-            )
-            NameDialog(
-                title = stringResource(R.string.downloads_batch_tag),
-                summary = stringResource(R.string.downloads_batch_tag_summary),
-                label = stringResource(R.string.downloads_batch_tag_label),
-                confirmText = stringResource(R.string.common_ok),
-                initialName = if (tagTargets != null) "" else null,
-                onDismiss = { tagTargets = null },
-                onConfirm = { value ->
-                    val targets = tagTargets
-                    tagTargets = null
-                    if (targets != null) {
-                        scope.launch(Dispatchers.IO) {
-                            targets.forEach { tagStore.setTag(it.gid, value) }
-                        }
-                    }
-                    clearSelection()
-                },
-                isValid = { true },
             )
             ConfirmDialog(
                 show = confirmClearFailed,
@@ -620,6 +644,43 @@ fun DownloadsScreen(
                 }
             }
         } else {
+            item(key = "stats_card") {
+                val stats = statsStore.current()
+                Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.stats_today,
+                                        Formatters.bytes(stats.todayDown),
+                                        Formatters.bytes(stats.todayUp),
+                                    ),
+                                color = COUITheme.colorScheme.labelPrimary,
+                                style = COUITheme.textStyles.bodyM,
+                            )
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.stats_total,
+                                        Formatters.bytes(stats.totalDown),
+                                        Formatters.bytes(stats.totalUp),
+                                    ),
+                                color = COUITheme.colorScheme.labelSecondary,
+                                style = COUITheme.textStyles.bodyS,
+                            )
+                        }
+                        Sparkline(
+                            values = speedHistory,
+                            modifier = Modifier.width(96.dp).height(32.dp),
+                        )
+                    }
+                }
+            }
             item(key = "filter_row") {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
@@ -799,6 +860,52 @@ private fun BatchActionBar(
         TextButton(text = stringResource(R.string.downloads_batch_tag), onClick = onTag)
     }
 }
+
+/**
+ * The dialogs the list and the detail page share: rename, the per-task speed limit and the tag
+ * editor. Each is driven by a nullable target, so a dialog shows exactly while its target is set.
+ */
+@Composable
+private fun TaskDialogs(
+    renameTarget: DownloadTask?,
+    speedLimitTarget: DownloadTask?,
+    tagTargets: List<DownloadTask>?,
+    onRenameDismiss: () -> Unit,
+    onRenameConfirm: (DownloadTask, String) -> Unit,
+    onSpeedLimitDismiss: () -> Unit,
+    onSpeedLimitSelect: (DownloadTask, Int) -> Unit,
+    onTagDismiss: () -> Unit,
+    onTagConfirm: (List<DownloadTask>, String) -> Unit,
+) {
+    TaskSpeedLimitDialog(
+        task = speedLimitTarget,
+        onDismiss = onSpeedLimitDismiss,
+        onSelect = { kb -> speedLimitTarget?.let { onSpeedLimitSelect(it, kb) } },
+    )
+    NameDialog(
+        title = stringResource(R.string.rename_title),
+        summary = stringResource(R.string.rename_summary),
+        label = stringResource(R.string.rename_label),
+        confirmText = stringResource(R.string.rename_confirm),
+        initialName = renameTarget?.name,
+        onDismiss = onRenameDismiss,
+        onConfirm = { newName -> renameTarget?.let { onRenameConfirm(it, newName) } },
+        isValid = DownloadFiles::isValidName,
+    )
+    NameDialog(
+        title = stringResource(R.string.downloads_batch_tag),
+        summary = stringResource(R.string.downloads_batch_tag_summary),
+        label = stringResource(R.string.downloads_batch_tag_label),
+        confirmText = stringResource(R.string.common_ok),
+        initialName = if (tagTargets != null) "" else null,
+        onDismiss = onTagDismiss,
+        onConfirm = { value -> tagTargets?.let { onTagConfirm(it, value) } },
+        isValid = { true },
+    )
+}
+
+/** How many poll samples the speed sparkline keeps (one per second, so the last 60 s). */
+private const val SPEED_HISTORY = 60
 
 /** How long "retry later" keeps a re-added download paused before the service resumes it. */
 private const val RETRY_LATER_MS = 60_000L

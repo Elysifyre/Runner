@@ -15,11 +15,14 @@ import com.elysifyre.runner.MainActivity
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.AppPrefs
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.data.StatsStore
+import com.elysifyre.runner.data.repo.DownloadRepository
 import com.elysifyre.runner.domain.AutoRetryState
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.Formatters
+import com.elysifyre.runner.domain.History
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,6 +66,12 @@ class DownloadService : Service() {
     /** Auto-retry bookkeeping for network failures (docs/PLAN.md §9.3 decision 20). */
     private val retryState = AutoRetryState()
 
+    /** Traffic totals; created in [onCreate] because it needs a context. */
+    private var statsStore: StatsStore? = null
+
+    /** When the last traffic sample was taken (elapsedRealtime), 0 before the first poll. */
+    private var lastTrafficAt = 0L
+
     /** Where the engine restart backoff currently is, and when the last start was asked for. */
     private var restartBackoffMs = RESTART_MIN_MS
     private var engineStartedAt = 0L
@@ -71,6 +80,7 @@ class DownloadService : Service() {
         super.onCreate()
         RunnerEngine.init(applicationContext)
         prefs = AppPrefs(applicationContext)
+        statsStore = StatsStore.get(applicationContext)
         createChannels()
         startForeground(NOTIFICATION_ID, buildSummaryNotification(null))
     }
@@ -107,6 +117,7 @@ class DownloadService : Service() {
     override fun onDestroy() {
         pollJob?.cancel()
         restartJob?.cancel()
+        statsStore?.flush()
         cancelTaskNotifications(getSystemService(NotificationManager::class.java))
         // The user swiped the app away or the system killed the service: aria2 must
         // go with it, otherwise it keeps writing files with no one showing progress.
@@ -150,6 +161,8 @@ class DownloadService : Service() {
                         val snapshot = runCatching { RunnerEngine.repository.snapshot() }.getOrNull()
                         if (snapshot != null) {
                             autoRetryFailed(snapshot)
+                            trimHistory(snapshot)
+                            addTraffic(snapshot)
                             updateSummary(snapshot)
                             updateTaskNotifications(snapshot)
                         }
@@ -159,6 +172,30 @@ class DownloadService : Service() {
                     delay(POLL_INTERVAL_MS)
                 }
             }
+    }
+
+    /**
+     * Keeps the finished / failed history at [DownloadRepository.HISTORY_LIMIT] records by
+     * dropping the oldest ones (aria2 lists stopped downloads newest first).
+     */
+    private fun trimHistory(snapshot: DownloadSnapshot) {
+        val excess = History.excess(snapshot.stopped.map { it.gid }, DownloadRepository.HISTORY_LIMIT)
+        if (excess.isEmpty()) return
+        runCatching { RunnerEngine.repository.removeCompleted(excess) }
+            .onFailure { Log.w(TAG, "could not trim the history", it) }
+    }
+
+    /** Adds the bytes transferred since the last poll to today's and the lifetime totals. */
+    private fun addTraffic(snapshot: DownloadSnapshot) {
+        val now = SystemClock.elapsedRealtime()
+        val last = lastTrafficAt
+        lastTrafficAt = now
+        if (last == 0L) return
+        val seconds = ((now - last) / 1_000.0).coerceAtMost(MAX_SAMPLE_SECONDS)
+        statsStore?.add(
+            (snapshot.globalDownloadSpeed * seconds).toLong(),
+            (snapshot.globalUploadSpeed * seconds).toLong(),
+        )
     }
 
     /**
@@ -517,6 +554,9 @@ class DownloadService : Service() {
         /** Engine restart backoff: 5 s, doubling per failed attempt, never more than 60 s. */
         private const val RESTART_MIN_MS = 5_000L
         private const val RESTART_MAX_MS = 60_000L
+
+        /** A traffic sample never counts more than this many seconds (a stalled poll must not add minutes). */
+        private const val MAX_SAMPLE_SECONDS = 10.0
         private const val TAG = "DownloadService"
 
         fun start(context: Context) {
