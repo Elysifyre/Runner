@@ -390,10 +390,16 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - 真机验证：连接被拒的任务自动重试 3 次（logcat：`auto-retry … (attempt 1/2/3)`，间隔 5 s / 15 s），之后停止
 
 **12.7 任务管理 UI**
-- [ ] 多选模式（长按进入）+ 批量：暂停 / 继续 / 删除 / 限速 / 标签
-- [ ] 排序（添加时间 / 名称 / 大小 / 状态）+ 筛选 chip 行
-- [ ] 按状态分组头 + 计数
-- [ ] 全屏任务详情页（替换 `TaskDetailDialog`）
+- [x] 多选模式：顶栏「选择」图标进入（或长按卡片）→ 卡片左侧 Checkbox → 点卡片切换；批量栏（横向滚动）：
+      暂停 / 继续 / 删除 / 限速 / 标签；「已选 N 项」计数；顶栏「完成」退出
+- [x] 排序（添加时间新→旧 / 名称 / 大小 / 状态）+ 筛选 chip 行（全部 / 进行中 / 失败）
+      （`domain/TaskFilter`: `StatusFilter` / `SortOrder` / `byStatus` / `sorted`，`TaskFilterTest` 新增 4 个用例）
+- [x] 按状态分组头 + 计数：「进行中 · N」/「失败 · N」；筛选后空分组自动隐藏
+- [x] 添加时间记录：`TagStore.rememberSeen` / `addedAt`（`runner-state.json` 的 `addedAt` 映射，随 `prune` 清理）
+- [x] 标签写入：批量「标签」→ `NameDialog`（留空清除）→ `TagStore.setTag`；标签展示留到详情页
+- 真机验证：两个任务（一个 paused、一个 404 失败）→ chip 过滤、分组计数、选择模式「已选 1 项」、批量标签写入
+  `runner-state.json`（`{"tags":{"c53e…":"test"},"addedAt":{…}}`）
+- [ ] 全屏任务详情页（替换 `TaskDetailDialog`）：概览 / 信息（校验和、连接数、标签编辑、置顶、换招重试）/ sparkline / 动作
 - [ ] 统计：累计上下行、今日流量、60 s sparkline（Canvas）
 - [ ] 历史：完成/失败记录上限 200，自动清最旧 + 清空
 

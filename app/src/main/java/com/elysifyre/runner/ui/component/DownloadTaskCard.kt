@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
@@ -18,6 +19,7 @@ import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.Formatters
 import io.github.suqi8.coui.kmp.basic.Card
+import io.github.suqi8.coui.kmp.basic.Checkbox
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
@@ -53,6 +55,9 @@ fun DownloadTaskCard(
     onRetry: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     onCopyLink: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+    selectable: Boolean = false,
+    selected: Boolean = false,
 ) {
     val colors = COUITheme.colorScheme
     val texts = COUITheme.textStyles
@@ -61,12 +66,20 @@ fun DownloadTaskCard(
     Card(
         modifier = modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp),
         onClick = onClick,
+        onLongPress = onLongPress,
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (selectable) {
+                    Checkbox(
+                        state = if (selected) ToggleableState.On else ToggleableState.Off,
+                        onClick = onClick,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = task.name,

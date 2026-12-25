@@ -6,10 +6,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** The app's own small state file: gid → tag (docs/PLAN.md §9.3 decision 16). */
+/** The app's own small state file: gid → tag and gid → first-seen time (docs/PLAN.md §9.3 decision 16). */
 @Serializable
 private data class RunnerState(
     val tags: Map<String, String> = emptyMap(),
+    val addedAt: Map<String, Long> = emptyMap(),
 )
 
 /**
@@ -48,18 +49,33 @@ class TagStore(
         val value = tag.trim()
         state =
             if (value.isEmpty()) {
-                RunnerState(state.tags - gid)
+                state.copy(tags = state.tags - gid)
             } else {
-                RunnerState(state.tags + (gid to value))
+                state.copy(tags = state.tags + (gid to value))
             }
         save()
     }
 
-    /** Drops tags whose gid is no longer in [liveGids]; writes only when something changed. */
+    /** When [gid] was first seen (epoch ms), or 0 when unknown. */
+    fun addedAt(gid: String): Long = state.addedAt[gid] ?: 0L
+
+    /** Records [gids] seen at [nowMs]; a gid that is already known keeps its time. */
+    fun rememberSeen(
+        gids: List<String>,
+        nowMs: Long,
+    ) {
+        val fresh = gids.filter { it !in state.addedAt }
+        if (fresh.isEmpty()) return
+        state = state.copy(addedAt = state.addedAt + fresh.associateWith { nowMs })
+        save()
+    }
+
+    /** Drops tags and times whose gid is no longer in [liveGids]; writes only when something changed. */
     fun prune(liveGids: Set<String>) {
-        val kept = state.tags.filterKeys { it in liveGids }
-        if (kept.size == state.tags.size) return
-        state = RunnerState(kept)
+        val tags = state.tags.filterKeys { it in liveGids }
+        val times = state.addedAt.filterKeys { it in liveGids }
+        if (tags.size == state.tags.size && times.size == state.addedAt.size) return
+        state = RunnerState(tags = tags, addedAt = times)
         save()
     }
 

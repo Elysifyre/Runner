@@ -2,11 +2,16 @@ package com.elysifyre.runner.ui.screen
 
 import android.net.Uri
 import android.util.Log
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,9 +32,14 @@ import com.elysifyre.runner.data.DownloadFiles
 import com.elysifyre.runner.data.PickedFileKind
 import com.elysifyre.runner.data.PickedFiles
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.data.TagStore
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
+import com.elysifyre.runner.domain.Formatters
+import com.elysifyre.runner.domain.SortOrder
+import com.elysifyre.runner.domain.SpeedLimits
+import com.elysifyre.runner.domain.StatusFilter
 import com.elysifyre.runner.domain.TaskFilter
 import com.elysifyre.runner.domain.TaskOptions
 import com.elysifyre.runner.service.DownloadService
@@ -39,18 +49,25 @@ import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.TaskDetailDialog
 import com.elysifyre.runner.ui.component.TaskSpeedLimitDialog
+import io.github.suqi8.coui.kmp.basic.Chip
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
+import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.basic.TopAppBarSearchBar
 import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
+import io.github.suqi8.coui.kmp.icon.extended.Close
 import io.github.suqi8.coui.kmp.icon.extended.Pause
 import io.github.suqi8.coui.kmp.icon.extended.Play
+import io.github.suqi8.coui.kmp.icon.extended.SelectAll
+import io.github.suqi8.coui.kmp.icon.extended.Sort
+import io.github.suqi8.coui.kmp.layout.ListDialogItem
+import io.github.suqi8.coui.kmp.overlay.OverlaySingleChoiceDialog
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
@@ -81,12 +98,59 @@ fun DownloadsScreen(
     var confirmClearFailed by remember { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var statusFilter by rememberSaveable { mutableStateOf(StatusFilter.All) }
+    var sortOrder by rememberSaveable { mutableStateOf(SortOrder.Added) }
+    var showSortDialog by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var selectedGids by remember { mutableStateOf(setOf<String>()) }
+    var batchSpeedLimit by remember { mutableStateOf(false) }
+    var tagTargets by remember { mutableStateOf<List<DownloadTask>?>(null) }
     val searchState = rememberTopAppBarSearchState(active = searching)
     val pageListState = rememberLazyListState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val tagStore = remember(context) { TagStore(context) }
+
+    // Remember when each task was first seen (for "newest first" sorting) and drop the records of
+    // tasks aria2 no longer lists. Both calls are no-ops when nothing changed.
+    LaunchedEffect(snapshot) {
+        val live = (snapshot.running + snapshot.stopped).map { it.gid }
+        withContext(Dispatchers.IO) {
+            tagStore.rememberSeen(live, System.currentTimeMillis())
+            tagStore.prune(live.toSet())
+        }
+    }
+
+    /** Tasks in the current filter and sort order. */
+    fun ordered(tasks: List<DownloadTask>): List<DownloadTask> =
+        TaskFilter.sorted(TaskFilter.byStatus(tasks, statusFilter), sortOrder) { tagStore.addedAt(it.gid) }
+
+    /** Enters selection mode with [task] picked, or toggles it when already selecting. */
+    fun toggleSelection(task: DownloadTask) {
+        selecting = true
+        selectedGids = if (task.gid in selectedGids) selectedGids - task.gid else selectedGids + task.gid
+    }
+
+    /** Runs [action] for every selected task off the main thread; failures are logged. */
+    fun batch(
+        label: String,
+        action: (DownloadTask) -> Unit,
+    ) {
+        val picked = (snapshot.running + snapshot.failed).filter { it.gid in selectedGids }
+        scope.launch(Dispatchers.IO) {
+            picked.forEach { task ->
+                runCatching { action(task) }.onFailure { Log.e(TAG, "$label failed for ${task.gid}", it) }
+            }
+        }
+    }
+
+    /** Leaves selection mode and forgets what was picked. */
+    fun clearSelection() {
+        selecting = false
+        selectedGids = emptySet()
+    }
 
     // A link shared into Runner from another app: open the dialog with it already filled in.
     LaunchedEffect(pendingUrl) {
@@ -213,6 +277,19 @@ fun DownloadsScreen(
             (snapshot.running + snapshot.failed).firstOrNull { it.gid == target.gid } ?: target
         }
 
+    val sortItems =
+        listOf(
+            stringResource(R.string.sort_added),
+            stringResource(R.string.sort_name),
+            stringResource(R.string.sort_size),
+            stringResource(R.string.sort_status),
+        ).map { ListDialogItem(text = it) }
+    val unlimitedLabel = stringResource(R.string.settings_speed_unlimited)
+    val batchSpeedItems =
+        remember(unlimitedLabel) {
+            SpeedLimits.CHOICES_KB.map { kb -> ListDialogItem(text = Formatters.speedLimit(kb, unlimitedLabel)) }
+        }
+
     CouiPage(
         title = stringResource(R.string.downloads_title),
         modifier = modifier,
@@ -260,6 +337,30 @@ fun DownloadsScreen(
                     Icon(
                         imageVector = COUIIcons.Play,
                         contentDescription = stringResource(R.string.downloads_resume_all),
+                        tint = COUITheme.colorScheme.labelPrimary,
+                    )
+                }
+            }
+            IconButton(onClick = { showSortDialog = true }) {
+                Icon(
+                    imageVector = COUIIcons.Sort,
+                    contentDescription = stringResource(R.string.downloads_sort),
+                    tint = COUITheme.colorScheme.labelPrimary,
+                )
+            }
+            if (selecting) {
+                IconButton(onClick = { clearSelection() }) {
+                    Icon(
+                        imageVector = COUIIcons.Close,
+                        contentDescription = stringResource(R.string.downloads_select_cancel),
+                        tint = COUITheme.colorScheme.labelPrimary,
+                    )
+                }
+            } else {
+                IconButton(onClick = { selecting = true }) {
+                    Icon(
+                        imageVector = COUIIcons.SelectAll,
+                        contentDescription = stringResource(R.string.downloads_select),
                         tint = COUITheme.colorScheme.labelPrimary,
                     )
                 }
@@ -446,6 +547,49 @@ fun DownloadsScreen(
                 },
                 isValid = DownloadFiles::isValidName,
             )
+            OverlaySingleChoiceDialog(
+                show = showSortDialog,
+                items = sortItems,
+                selectedIndex = SortOrder.entries.indexOf(sortOrder),
+                onSelectedIndexChange = { index ->
+                    sortOrder = SortOrder.entries[index]
+                    showSortDialog = false
+                },
+                title = stringResource(R.string.downloads_sort),
+                onDismissRequest = { showSortDialog = false },
+            )
+            OverlaySingleChoiceDialog(
+                show = batchSpeedLimit,
+                items = batchSpeedItems,
+                selectedIndex = 0,
+                onSelectedIndexChange = { index ->
+                    batchSpeedLimit = false
+                    val kb = SpeedLimits.CHOICES_KB[index]
+                    batch("batch speed limit") { task -> RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
+                    clearSelection()
+                },
+                title = stringResource(R.string.downloads_batch_speed_limit),
+                onDismissRequest = { batchSpeedLimit = false },
+            )
+            NameDialog(
+                title = stringResource(R.string.downloads_batch_tag),
+                summary = stringResource(R.string.downloads_batch_tag_summary),
+                label = stringResource(R.string.downloads_batch_tag_label),
+                confirmText = stringResource(R.string.common_ok),
+                initialName = if (tagTargets != null) "" else null,
+                onDismiss = { tagTargets = null },
+                onConfirm = { value ->
+                    val targets = tagTargets
+                    tagTargets = null
+                    if (targets != null) {
+                        scope.launch(Dispatchers.IO) {
+                            targets.forEach { tagStore.setTag(it.gid, value) }
+                        }
+                    }
+                    clearSelection()
+                },
+                isValid = { true },
+            )
             ConfirmDialog(
                 show = confirmClearFailed,
                 title = stringResource(R.string.downloads_clear_failed_title),
@@ -476,13 +620,80 @@ fun DownloadsScreen(
                 }
             }
         } else {
-            items(snapshot.running, key = { "running-${it.gid}" }) { task ->
+            item(key = "filter_row") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Chip(
+                        selected = statusFilter == StatusFilter.All,
+                        onClick = { statusFilter = StatusFilter.All },
+                        label = stringResource(R.string.downloads_filter_all),
+                    )
+                    Chip(
+                        selected = statusFilter == StatusFilter.Running,
+                        onClick = { statusFilter = StatusFilter.Running },
+                        label = stringResource(R.string.downloads_filter_running),
+                    )
+                    Chip(
+                        selected = statusFilter == StatusFilter.Failed,
+                        onClick = { statusFilter = StatusFilter.Failed },
+                        label = stringResource(R.string.downloads_filter_failed),
+                    )
+                }
+            }
+            if (selecting) {
+                item(key = "batch_row") {
+                    BatchActionBar(
+                        count = selectedGids.size,
+                        onPause = {
+                            batch("batch pause") { task ->
+                                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                                    RunnerEngine.repository.pause(task.gid)
+                                }
+                            }
+                            clearSelection()
+                        },
+                        onResume = {
+                            batch("batch resume") { task ->
+                                if (task.status == DownloadStatus.Paused) RunnerEngine.repository.unpause(task.gid)
+                            }
+                            clearSelection()
+                        },
+                        onDelete = {
+                            batch("batch delete") { task ->
+                                if (task.status == DownloadStatus.Error) {
+                                    RunnerEngine.repository.removeCompleted(task.gid)
+                                } else {
+                                    RunnerEngine.repository.remove(task.gid)
+                                }
+                            }
+                            clearSelection()
+                        },
+                        onSpeedLimit = { batchSpeedLimit = true },
+                        onTag = {
+                            tagTargets =
+                                (snapshot.running + snapshot.failed).filter { it.gid in selectedGids }
+                        },
+                    )
+                }
+            }
+            val runningShown = ordered(snapshot.running)
+            if (runningShown.isNotEmpty()) {
+                item(key = "running_header") {
+                    PreferenceCategory(title = stringResource(R.string.downloads_section_running, runningShown.size))
+                }
+            }
+            items(runningShown, key = { "running-${it.gid}" }) { task ->
                 // Only a waiting download has a place in the queue, and only if there is
                 // something to move past in that direction.
                 val waitingIndex = snapshot.waiting.indexOfFirst { it.gid == task.gid }
                 DownloadTaskCard(
                     task = task,
-                    onClick = { detailTarget = task },
+                    onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
+                    onLongPress = { toggleSelection(task) },
+                    selectable = selecting,
+                    selected = task.gid in selectedGids,
                     onMoveUp = if (waitingIndex > 0) ({ moveInQueue(task.gid, -1) }) else null,
                     onMoveDown =
                         if (waitingIndex >= 0 && waitingIndex < snapshot.waiting.lastIndex) {
@@ -511,10 +722,11 @@ fun DownloadsScreen(
                     },
                 )
             }
-            if (snapshot.failed.isNotEmpty()) {
+            val failedShown = ordered(snapshot.failed)
+            if (failedShown.isNotEmpty()) {
                 item(key = "failed_header") {
                     PreferenceCategory(
-                        title = stringResource(R.string.downloads_section_failed),
+                        title = stringResource(R.string.downloads_section_failed_count, failedShown.size),
                         endWidget = {
                             TextButton(
                                 text = stringResource(R.string.downloads_clear_failed),
@@ -523,10 +735,13 @@ fun DownloadsScreen(
                         },
                     )
                 }
-                items(snapshot.failed, key = { "failed-${it.gid}" }) { task ->
+                items(failedShown, key = { "failed-${it.gid}" }) { task ->
                     DownloadTaskCard(
                         task = task,
-                        onClick = { detailTarget = task },
+                        onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
+                        onLongPress = { toggleSelection(task) },
+                        selectable = selecting,
+                        selected = task.gid in selectedGids,
                         onRetry = {
                             scope.launch(Dispatchers.IO) {
                                 runCatching { RunnerEngine.repository.retry(task) }
@@ -550,6 +765,40 @@ fun DownloadsScreen(
 }
 
 private const val TAG = "DownloadsScreen"
+
+/** The row shown while tasks are selected: what can be done with all of them at once. */
+@Composable
+private fun BatchActionBar(
+    count: Int,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onDelete: () -> Unit,
+    onSpeedLimit: () -> Unit,
+    onTag: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.downloads_selected_count, count),
+            color = COUITheme.colorScheme.labelSecondary,
+            style = COUITheme.textStyles.bodyS,
+        )
+        TextButton(text = stringResource(R.string.downloads_batch_pause), onClick = onPause)
+        TextButton(text = stringResource(R.string.downloads_batch_resume), onClick = onResume)
+        TextButton(text = stringResource(R.string.downloads_batch_delete), onClick = onDelete)
+        TextButton(text = stringResource(R.string.downloads_batch_speed_limit), onClick = onSpeedLimit)
+        TextButton(text = stringResource(R.string.downloads_batch_tag), onClick = onTag)
+    }
+}
 
 /** How long "retry later" keeps a re-added download paused before the service resumes it. */
 private const val RETRY_LATER_MS = 60_000L
