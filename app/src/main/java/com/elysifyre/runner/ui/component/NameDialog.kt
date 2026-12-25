@@ -15,41 +15,44 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 
 /**
- * "Save to Downloads" dialog: the file name that the export should get, editable.
+ * A dialog that asks for one file name.
  *
- * This is where a finished download is renamed — aria2 tracks a finished task by its
- * path, so the file aria2 wrote keeps its name; the copy that lands in the public
- * Downloads folder is the one the user names.
+ * Used for the two places a download gets a name the user picks: renaming a waiting/paused
+ * download (`aria2.changeOption(out=…)`) and naming a finished file on its way into the
+ * public Downloads folder.
  *
- * [fileName] is the suggested name; `null` keeps the dialog hidden.
+ * [initialName] is the prefilled value; `null` keeps the dialog hidden.
  */
 @Composable
-fun SaveAsDialog(
-    fileName: String?,
+fun NameDialog(
+    title: String,
+    summary: String,
+    label: String,
+    confirmText: String,
+    initialName: String?,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isValid: (String) -> Boolean = { it.isNotBlank() && !it.contains('/') },
 ) {
-    var text by remember(fileName) { mutableStateOf(fileName.orEmpty()) }
+    var text by remember(initialName) { mutableStateOf(initialName.orEmpty()) }
     val trimmed = text.trim()
-    // A path separator would make MediaStore refuse the row; keep the dialog in error.
-    val valid = trimmed.isNotEmpty() && !trimmed.contains('/')
 
     OverlayDialog(
-        show = fileName != null,
+        show = initialName != null,
         modifier = modifier,
-        title = stringResource(R.string.completed_save_as_title),
-        summary = stringResource(R.string.completed_save_as_summary),
+        title = title,
+        summary = summary,
         onDismissRequest = onDismiss,
     ) {
         TextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.fillMaxWidth(),
-            label = stringResource(R.string.completed_save_as_label),
+            label = label,
             useLabelAsPlaceholder = true,
             singleLine = true,
-            isError = !valid,
+            isError = trimmed.isNotEmpty() && !isValid(trimmed),
         )
         DialogButtonBar(
             negative =
@@ -59,8 +62,8 @@ fun SaveAsDialog(
                 ),
             positive =
                 DialogButtonBarAction(
-                    text = stringResource(R.string.completed_save_as_confirm),
-                    enabled = valid,
+                    text = confirmText,
+                    enabled = isValid(trimmed),
                     recommended = true,
                     onClick = { onConfirm(trimmed) },
                 ),

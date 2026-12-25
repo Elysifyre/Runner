@@ -73,6 +73,33 @@ class Aria2RpcClient(
             add(buildJsonArray {})
         }, options).jsonPrimitive.content
 
+    /**
+     * Adds the downloads described by a Metalink document (`.meta4` / `.metalink`).
+     *
+     * The document is base64-encoded and follows the token directly:
+     * `[token, metalink, options]`. A Metalink may describe several files, so the answer is
+     * the list of GIDs aria2 created.
+     */
+    fun addMetalink(
+        metalinkBase64: String,
+        options: Map<String, String> = emptyMap(),
+    ): List<String> =
+        call("aria2.addMetalink", {
+            add(metalinkBase64)
+        }, options).jsonArray.map { it.jsonPrimitive.content }
+
+    /**
+     * Changes one download's options (`aria2.changeOption`); answers `OK`.
+     *
+     * Only the options listed in aria2's "Input File" subsection are accepted (minus a few
+     * exceptions). Runner only uses it for `out`, and only on a waiting/paused download —
+     * changing an option of an *active* download makes aria2 restart it.
+     */
+    fun changeOption(
+        gid: String,
+        options: Map<String, String>,
+    ): String = call("aria2.changeOption", { add(gid) }, options).jsonPrimitive.content
+
     fun tellStatus(gid: String): JsonObject = call("aria2.tellStatus", { add(gid) }).jsonObject
 
     fun tellActive(): List<JsonObject> = call("aria2.tellActive").jsonArray.map { it.jsonObject }

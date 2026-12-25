@@ -19,13 +19,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
+import com.elysifyre.runner.data.DownloadFiles
+import com.elysifyre.runner.data.PickedFileKind
+import com.elysifyre.runner.data.PickedFiles
 import com.elysifyre.runner.data.RunnerEngine
-import com.elysifyre.runner.data.TorrentFiles
 import com.elysifyre.runner.domain.DownloadSnapshot
+import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.DownloadTaskCard
+import com.elysifyre.runner.ui.component.NameDialog
+import com.elysifyre.runner.ui.component.TaskDetailDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
@@ -54,6 +59,8 @@ fun DownloadsScreen(
     bottomBar: @Composable () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
+    var renameTarget by remember { mutableStateOf<DownloadTask?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -87,6 +94,41 @@ fun DownloadsScreen(
             }
         }
     }
+
+    /**
+     * Only a waiting/paused single-file download can be renamed: a torrent's names come from
+     * the torrent, and aria2 restarts an active download when one of its options changes.
+     */
+    fun canRename(task: DownloadTask): Boolean =
+        !task.isTorrent && (task.status == DownloadStatus.Waiting || task.status == DownloadStatus.Paused)
+
+    /** Renames a waiting/paused download and reports the outcome in the page snackbar. */
+    fun renameDownload(
+        task: DownloadTask,
+        newName: String,
+    ) {
+        scope.launch {
+            val renamed =
+                withContext(Dispatchers.IO) {
+                    runCatching { RunnerEngine.repository.rename(task, newName) }
+                        .onFailure { Log.e(TAG, "rename failed for ${task.gid}", it) }
+                        .getOrDefault(false)
+                }
+            val message =
+                if (renamed) {
+                    context.getString(R.string.rename_done, newName.trim())
+                } else {
+                    context.getString(R.string.rename_failed)
+                }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    // The dialog follows the task: aria2 is polled every second, so the numbers in it stay live.
+    val detailTask =
+        detailTarget?.let { target ->
+            (snapshot.running + snapshot.failed).firstOrNull { it.gid == target.gid } ?: target
+        }
 
     CouiPage(
         title = stringResource(R.string.downloads_title),
@@ -141,20 +183,52 @@ fun DownloadsScreen(
                     showAddDialog = false
                     addWithEngine(url) { RunnerEngine.repository.addUri(url) }
                 },
-                onTorrentPicked = { uri ->
+                onFilePicked = { uri ->
                     showAddDialog = false
-                    // The picker hands out a content:// Uri and aria2 needs the torrent's
-                    // bytes, so read and encode them first.
+                    // The picker hands out a content:// Uri and aria2 needs the file's bytes,
+                    // so read, classify and encode them first.
                     scope.launch {
-                        val base64 = withContext(Dispatchers.IO) { TorrentFiles.readBase64(context, uri) }
-                        if (base64 == null) {
-                            Log.e(TAG, "not a .torrent file: $uri")
-                            snackbarHostState.showSnackbar(context.getString(R.string.add_torrent_invalid))
+                        val picked = withContext(Dispatchers.IO) { PickedFiles.read(context, uri) }
+                        if (picked == null) {
+                            Log.e(TAG, "not a .torrent or Metalink: $uri")
+                            snackbarHostState.showSnackbar(context.getString(R.string.add_file_invalid))
                         } else {
-                            addWithEngine("torrent $uri") { RunnerEngine.repository.addTorrent(base64) }
+                            addWithEngine("picked $uri") {
+                                when (picked.kind) {
+                                    PickedFileKind.Torrent -> RunnerEngine.repository.addTorrent(picked.base64)
+                                    PickedFileKind.Metalink -> RunnerEngine.repository.addMetalink(picked.base64)
+                                }
+                            }
                         }
                     }
                 },
+            )
+            TaskDetailDialog(
+                task = detailTask,
+                onDismiss = { detailTarget = null },
+                onRename =
+                    detailTask
+                        ?.takeIf { canRename(it) }
+                        ?.let { task ->
+                            {
+                                detailTarget = null
+                                renameTarget = task
+                            }
+                        },
+            )
+            NameDialog(
+                title = stringResource(R.string.rename_title),
+                summary = stringResource(R.string.rename_summary),
+                label = stringResource(R.string.rename_label),
+                confirmText = stringResource(R.string.rename_confirm),
+                initialName = renameTarget?.name,
+                onDismiss = { renameTarget = null },
+                onConfirm = { newName ->
+                    val task = renameTarget
+                    renameTarget = null
+                    if (task != null) renameDownload(task, newName)
+                },
+                isValid = DownloadFiles::isValidName,
             )
         },
     ) {
@@ -174,6 +248,7 @@ fun DownloadsScreen(
             items(snapshot.running, key = { it.gid }) { task ->
                 DownloadTaskCard(
                     task = task,
+                    onClick = { detailTarget = task },
                     onPause = {
                         scope.launch(Dispatchers.IO) {
                             runCatching { RunnerEngine.repository.pause(task.gid) }
@@ -202,6 +277,7 @@ fun DownloadsScreen(
                 items(snapshot.failed, key = { it.gid }) { task ->
                     DownloadTaskCard(
                         task = task,
+                        onClick = { detailTarget = task },
                         onRetry = {
                             scope.launch(Dispatchers.IO) {
                                 runCatching { RunnerEngine.repository.retry(task) }

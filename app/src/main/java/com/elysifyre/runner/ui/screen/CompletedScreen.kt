@@ -25,7 +25,8 @@ import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.DownloadTaskCard
-import com.elysifyre.runner.ui.component.SaveAsDialog
+import com.elysifyre.runner.ui.component.NameDialog
+import com.elysifyre.runner.ui.component.TaskDetailDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ import java.io.File
 /**
  * Completed page: stopped downloads whose status is Complete.
  *
- * "Save to Downloads" asks for the name first ([SaveAsDialog]), so a finished file can be
+ * "Save to Downloads" asks for the name first ([NameDialog]), so a finished file can be
  * renamed on its way into the public Downloads folder.
  */
 @Composable
@@ -50,6 +51,7 @@ fun CompletedScreen(
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     var saveAsTarget by remember { mutableStateOf<DownloadTask?>(null) }
+    var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
 
     /** Copies the finished task's URI and confirms it in the page snackbar. */
     fun copyLink(task: DownloadTask) {
@@ -57,14 +59,24 @@ fun CompletedScreen(
         scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.downloads_link_copied)) }
     }
 
+    // The dialog follows the task, so a rename or a delete is reflected while it is open.
+    val detailTask =
+        detailTarget?.let { target ->
+            snapshot.completed.firstOrNull { it.gid == target.gid } ?: target
+        }
+
     CouiPage(
         title = stringResource(R.string.completed_title),
         modifier = modifier,
         bottomBar = bottomBar,
         snackbarHostState = snackbarHostState,
         overlays = {
-            SaveAsDialog(
-                fileName = saveAsTarget?.name,
+            NameDialog(
+                title = stringResource(R.string.completed_save_as_title),
+                summary = stringResource(R.string.completed_save_as_summary),
+                label = stringResource(R.string.completed_save_as_label),
+                confirmText = stringResource(R.string.completed_save_as_confirm),
+                initialName = saveAsTarget?.name,
                 onDismiss = { saveAsTarget = null },
                 onConfirm = { name ->
                     val task = saveAsTarget
@@ -89,6 +101,10 @@ fun CompletedScreen(
                     }
                 },
             )
+            TaskDetailDialog(
+                task = detailTask,
+                onDismiss = { detailTarget = null },
+            )
         },
     ) {
         if (snapshot.completed.isEmpty()) {
@@ -107,6 +123,7 @@ fun CompletedScreen(
             items(snapshot.completed, key = { it.gid }) { task ->
                 DownloadTaskCard(
                     task = task,
+                    onClick = { detailTarget = task },
                     onCopyLink = { copyLink(task) },
                     onRemove = {
                         scope.launch(Dispatchers.IO) {

@@ -15,9 +15,9 @@ versionName = "0.1.0"  // 语义化：0.1.0 / 0.2.0 / 1.0.0
 - 发 `v0.x` 时 `versionName` 用 `0.<n>.0`。
 - `versionCode` 必须是单调递增整数（Play 与升级安装都靠它）。
 
-**当前发布状态：v0.2.0**（`versionCode = 2`，`versionName = "0.2.0"`）已打 tag 并发布
+**当前发布状态：v0.3.0**（`versionCode = 3`，`versionName = "0.3.0"`）已打 tag 并发布
 GitHub Release；release APK 用上面 §2 的 `C:\keys\runner-release.jks` 签名（`apksigner verify` 通过）。
-v0.1.0（`versionCode = 1`）的 APK 仍在 `v0.1.0` 那个 tag 下可下载。
+v0.1.0 / v0.2.0 的 APK 仍在各自 tag 下可下载。
 
 ## 2. 签名
 

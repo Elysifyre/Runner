@@ -115,6 +115,41 @@ class Aria2RpcClientTest {
     }
 
     @Test
+    fun addMetalinkSendsTheBase64ThenOptions() {
+        // aria2.addMetalink([secret, ]metalink[, options[, position]]) — the document follows
+        // the token directly, so options are the third parameter.
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.addMetalink",
+                params = { add("PD9tZXRhbGluaz4=") },
+                options = mapOf("dir" to "/tmp"),
+                secret = secret,
+            )
+        val p = params(body)
+        assertEquals("token:$secret", (p[0] as JsonPrimitive).content)
+        assertEquals("PD9tZXRhbGluaz4=", (p[1] as JsonPrimitive).content)
+        assertEquals("/tmp", ((p[2] as JsonObject)["dir"] as JsonPrimitive).content)
+    }
+
+    @Test
+    fun changeOptionSendsTheGidThenTheOptionObject() {
+        // aria2.changeOption([secret, ]gid, options) — used to rename a waiting/paused download.
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.changeOption",
+                params = { add("5a3347c86e478a3d") },
+                options = mapOf("out" to "report.pdf"),
+                secret = secret,
+            )
+        val p = params(body)
+        assertEquals("token:$secret", (p[0] as JsonPrimitive).content)
+        assertEquals("5a3347c86e478a3d", (p[1] as JsonPrimitive).content)
+        assertEquals("report.pdf", ((p[2] as JsonObject)["out"] as JsonPrimitive).content)
+    }
+
+    @Test
     fun requestCarriesJsonRpcVersionAndId() {
         val body =
             Aria2RpcClient.buildRequest("42", "aria2.getVersion", null, emptyMap(), secret)

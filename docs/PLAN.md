@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.2（已发布）
-> 状态: 阶段 6（v0.2 待办）已完成并在真机验证
+> 版本: v0.3（已发布）
+> 状态: 阶段 7（v0.3 待办）已完成并在真机验证
 > 最后更新: 2026-12-25
 
 ---
@@ -335,6 +335,10 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 13 | `aria2.remove` 掉的任务以 `removed` 态留在 `tellStopped` 里，而 Runner 只显示 complete/error → 记录只增不减 | ✅ 已修（v0.2）：`DownloadRepository.snapshot()` 对 `removed` 记录调 `removeDownloadResult` 清掉（真机 aria2 实测该调用对 `removed` 返回 OK） |
 | 14 | 冷启动时下载页是空的：aria2 只随服务运行，session 文件里的未完成任务看不到 | ✅ 已修（v0.2）：`RunnerApp` 启动时 `Aria2ProcessManager.hasSavedSession()` 为真且引擎没跑 → `DownloadService.start()`，session 里的任务恢复显示（空 session 不启动服务、不弹通知） |
 | 15 | 未写出文件的任务（session 恢复的暂停任务 / 响应头都没到的失败任务）名字显示成 GID | ✅ 已修（v0.2）：`Aria2TaskMapper` 在 `files[0].path` 为空时退到 URI 最后一段（magnet 除外），再退到 GID；有单测 `Aria2TaskMapperTest` |
+| 16 | Metalink 没有入口（`follow-metalink=false` 且只能加链接） | ✅ 已修（v0.3）：`aria2.addMetalink` + 文件选择器按内容分类（首字节 `d` → 种子；前 1 KB 含 `<metalink` → Metalink）；`PickedFiles` 取代 `TorrentFiles`，按钮文案改成「选择 .torrent / Metalink 文件」 |
+| 17 | 等待/暂停的任务不能改名（v0.2 只做了「导出时改名」） | ✅ 已修（v0.3）：`aria2.changeOption(gid, {out})` + 先把磁盘上的半成品和 `*.aria2` 控制文件一起改名（`DownloadFiles.renamePartial`），这样重命名后继续下载不会从头开始；只对单文件、非种子、waiting/paused 的任务开放 |
+| 18 | 卡片上的信息被截断（完整路径、链接、长错误信息看不到） | ✅ 已修（v0.3）：点卡片打开 `TaskDetailDialog`（状态 / 大小 / 速度 / 连接数 / 文件 / 链接 / 错误），「重命名」入口也在这里（不再占卡片图标位） |
+| 19 | 后台存活：没有电池优化豁免入口，重启后不恢复 | ✅ 已修（v0.3）：设置页「电池优化」调系统豁免弹窗（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，失败回退到设置列表），每 2s 重新读一次状态；`BootReceiver` 收 `BOOT_COMPLETED`，只有 session 非空才起服务 |
 
 **为什么用 Android res 而不是 Compose Multiplatform resources**
 
@@ -465,6 +469,53 @@ COUI `TextField` 内部有可保存状态。实际是 **剪贴板预填**（v0.1
 填了进来。清掉剪贴板后行为正常 —— 无需改动。
 
 ---
+
+## 3.5 v0.3 变更记录（2026-12-25）
+
+**功能（对应 §3.1 #16~#19）**
+
+- **Metalink**：`aria2.addMetalink(token, base64, options)`（返回 GID 数组）＋文件选择器按内容分类：
+  首字节 `d` → 种子；前 1 KB（UTF-8）里出现 `<metalink` → Metalink（`PickedFiles.kindOf`，
+  BOM/XML 声明都能跳过）。`PickedFiles` 取代了 v0.2 的 `TorrentFiles`。
+- **下载前改名**：点卡片 → 详情 → 「重命名」（只在 waiting / paused、非种子时出现）
+  → `NameDialog` → `DownloadRepository.rename()`：先把 `<dir>/<旧名>` 和 `<dir>/<旧名>.aria2`
+  改成新名字（`DownloadFiles.renamePartial`），再 `aria2.changeOption(gid, {out: 新名})`；
+  `changeOption` 失败时把文件改回去。`DownloadFiles.isValidName` 拒空、`.`、`..`、含 `/` `\`、
+  以 `.aria2` 结尾的名字。
+- **任务详情**：`TaskDetailDialog`（状态 / 大小 / 速度 / 连接数 / 文件 / 链接 / 错误信息），
+  卡片 `Card(onClick = …)` 打开；对话框里的任务跟着轮询刷新（按 gid 从 snapshot 取当前值）。
+- **后台存活**：设置页「电池优化」行（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，
+  `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 失败回退 `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`），
+  状态用 `produceState` 每 2s 重读；`BootReceiver` + `RECEIVE_BOOT_COMPLETED`，`am broadcast` 无法
+  模拟（受保护广播），见下。
+
+**真机验证（Realme RMX3366 / Android 14，`4165d652`）**
+
+- **Metalink**：手写 262 B 的 `.meta4`（`<metalink>` 包一个 `<file name="metalink-notice.md">` +
+  `<url>`）→ `adb push` 成 `.txt` 只为进「最近文件」，选择器选中 → aria2 日志
+  `Download complete: …/metalink-notice.md`，已完成页显示 `metalink-notice.md 1.7 KB`。
+- **详情**：点卡片 → 「状态 已完成 / 大小 1.7 KB / 1.7 KB / 文件 …/metalink-notice.md /
+  链接 https://raw.githubusercontent.com/…/NOTICE」。
+- **改名**：用 `adb forward` 到 App 的 RPC 加一个 17 MB APK 并 `pause`（半成品 2.65 MB +
+  `app-release.apk.aria2` 61 B）→ 详情 → 重命名 → 改成 `app-release.apkx2` →
+  列表名字变了、磁盘上 `app-release.apkx2` + `app-release.apkx2.aria2` 都在 →
+  `aria2.unpause` 后**直接完成**（`status=complete completed=17062093 total=17062093
+  path=…/app-release.apkx2`），说明进度没丢。
+- **电池优化**：设置页点该行 → 系统弹窗 `RequestIgnoreBatteryOptimizations`（「要允许应用始终在
+  后台运行吗？」）→ 点允许 → `dumpsys deviceidle whitelist` 里出现
+  `user,com.elysifyre.runner,10372`；设置页 2s 内自动变成「Runner 已忽略电池优化」。
+- **开机恢复**：`dumpsys package` 显示 `BOOT_COMPLETED → .service.BootReceiver` 已注册，
+  `RECEIVE_BOOT_COMPLETED` / `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` 均 `granted=true`。
+  **未能实测**：`BOOT_COMPLETED` 是受保护广播，`adb shell am broadcast` 返回 255 发不出去；
+  真正验证需要重启手机。Android 15+ 对 `dataSync` 前台服务从 BOOT_COMPLETED 启动会抛
+  `ForegroundServiceStartNotAllowedException`，代码里 `runCatching` + `Log.w` 兜住（最多不自动恢复）。
+- 构建：`ktlintCheck testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL；
+  单测 **37** 个：`Aria2OptionsTest` 7、`Aria2RpcClientTest` 8（+`addMetalink` / `changeOption` 参数字形）、
+  `DownloadFilesTest` 5、`PickedFilesTest` 5、`Aria2TaskMapperTest` 3、`FormattersTest` 8、`ExampleUnitTest` 1。
+
+---
+
+## 4. 关键设计约束（不可违反，来自 COUI skill / 实测）
 
 ## 4. 关键设计约束（不可违反，来自 COUI skill / 实测）
 

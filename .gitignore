@@ -22,6 +22,10 @@ local.properties
 # Build logs
 build_log.txt
 build_err.txt
+inst_out.txt
+inst_err.txt
+gh_out.txt
+gh_err.txt
 
 # Release signing (never commit)
 keystore.properties

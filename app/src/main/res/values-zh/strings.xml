@@ -30,13 +30,31 @@
     <string name="downloads_status_error">出错</string>
     <string name="downloads_status_complete">已完成</string>
     <string name="downloads_status_removed">已移除</string>
+    <string name="downloads_status_active">下载中</string>
     <string name="downloads_action_pause">暂停</string>
     <string name="downloads_action_resume">继续</string>
     <string name="downloads_action_retry">重试</string>
     <string name="downloads_action_copy_link">复制链接</string>
+    <string name="downloads_action_rename">重命名</string>
     <string name="downloads_action_remove">删除</string>
     <string name="downloads_section_failed">失败</string>
     <string name="downloads_link_copied">已复制链接</string>
+
+    <!-- 任务详情 / 重命名 -->
+    <string name="detail_title">详情</string>
+    <string name="detail_status">状态</string>
+    <string name="detail_size">大小</string>
+    <string name="detail_speed">速度</string>
+    <string name="detail_connections">连接数</string>
+    <string name="detail_path">文件</string>
+    <string name="detail_uri">链接</string>
+    <string name="detail_error">错误信息</string>
+    <string name="rename_title">重命名</string>
+    <string name="rename_summary">这个下载保存到磁盘时使用的名字</string>
+    <string name="rename_label">文件名</string>
+    <string name="rename_confirm">重命名</string>
+    <string name="rename_done">已重命名为 %s</string>
+    <string name="rename_failed">重命名失败</string>
 
     <!-- 已完成页 -->
     <string name="completed_title">已完成</string>
@@ -56,8 +74,8 @@
     <string name="add_cancel">取消</string>
     <string name="add_error_invalid">请输入有效的链接</string>
     <string name="add_success">已添加</string>
-    <string name="add_pick_torrent">选择 .torrent 文件</string>
-    <string name="add_torrent_invalid">这不是 .torrent 文件</string>
+    <string name="add_pick_file">选择 .torrent / Metalink 文件</string>
+    <string name="add_file_invalid">这不是 .torrent 或 Metalink 文件</string>
     <string name="add_failed">无法添加下载</string>
 
     <!-- 设置页 -->
@@ -66,6 +84,9 @@
     <string name="settings_download_dir">下载目录</string>
     <string name="settings_blur">材质模糊</string>
     <string name="settings_blur_summary">COUI 17 玻璃效果（需要运行时着色器）</string>
+    <string name="settings_battery">电池优化</string>
+    <string name="settings_battery_summary_on">Runner 已忽略电池优化</string>
+    <string name="settings_battery_summary_off">点击以允许后台持续下载</string>
     <string name="settings_max_concurrent">并行下载数</string>
     <string name="settings_max_concurrent_summary">同时下载的任务数量</string>
     <string name="settings_section_about">关于</string>
@@ -78,6 +99,7 @@
 
     <string name="common_ok">确定</string>
     <string name="common_cancel">取消</string>
+    <string name="common_close">关闭</string>
 
     <string name="completed_export_done">已将 %s 保存到下载目录</string>
     <string name="completed_export_failed">保存到下载目录失败</string>

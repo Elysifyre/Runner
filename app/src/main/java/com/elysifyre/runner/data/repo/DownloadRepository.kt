@@ -1,6 +1,7 @@
 package com.elysifyre.runner.data.repo
 
 import android.util.Log
+import com.elysifyre.runner.data.DownloadFiles
 import com.elysifyre.runner.data.aria2.Aria2RpcClient
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
@@ -87,6 +88,38 @@ class DownloadRepository(
 
     /** Adds a BitTorrent download from a `.torrent` file's base64 content. */
     fun addTorrent(torrentBase64: String): String = client.addTorrent(torrentBase64)
+
+    /** Adds the downloads a Metalink document describes; returns the GIDs aria2 created. */
+    fun addMetalink(metalinkBase64: String): List<String> = client.addMetalink(metalinkBase64)
+
+    /**
+     * Renames a download that has not finished yet.
+     *
+     * aria2 identifies a task by the path it writes to, so `aria2.changeOption(out=…)` is the
+     * only supported rename. The bytes already on disk — the partial file and its `*.aria2`
+     * control file — are renamed first, so the download resumes instead of starting over.
+     * Only waiting/paused single-file downloads are handled: a torrent's file names come from
+     * the torrent itself, and changing an option of an *active* download restarts it.
+     */
+    fun rename(
+        task: DownloadTask,
+        newName: String,
+    ): Boolean {
+        if (task.isTorrent) return false
+        if (task.status != DownloadStatus.Waiting && task.status != DownloadStatus.Paused) return false
+        val target = newName.trim()
+        if (!DownloadFiles.isValidName(target)) return false
+        if (target == task.name) return true
+        if (!DownloadFiles.renamePartial(task.dir, task.name, target)) return false
+        try {
+            client.changeOption(task.gid, mapOf("out" to target))
+        } catch (e: Exception) {
+            // Put the bytes back under the old name so the task can still resume.
+            DownloadFiles.renamePartial(task.dir, target, task.name)
+            throw e
+        }
+        return true
+    }
 
     /**
      * Starts a failed task again.

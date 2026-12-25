@@ -21,15 +21,16 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 
 /**
- * "Add download" dialog: one URL field, a confirm button and a `.torrent` picker.
+ * "Add download" dialog: one URL field, a confirm button and a file picker.
  *
  * An [OverlayDialog] must live inside a COUI `Scaffold` — the page's
  * `overlays = { … }` slot (see docs/PLAN.md §4 rule 1). It has no blur
  * parameters: the page's `LocalPanelMaterialBlur` provides them.
  *
  * When the dialog opens and the field is empty, a link already on the clipboard is
- * pre-filled (the usual "copy a link, then add it" flow). A `.torrent` is a file rather
- * than a URL, so it goes through the system picker and comes back here as a [Uri].
+ * pre-filled (the usual "copy a link, then add it" flow). A `.torrent` or a Metalink
+ * document is a file rather than a URL, so it goes through the system picker and comes
+ * back here as a [Uri].
  */
 @Composable
 fun AddTaskDialog(
@@ -37,7 +38,7 @@ fun AddTaskDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onTorrentPicked: (Uri) -> Unit = {},
+    onFilePicked: (Uri) -> Unit = {},
 ) {
     var text by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
@@ -45,11 +46,11 @@ fun AddTaskDialog(
     val valid = isValidUri(trimmed)
     // Any MIME type: a .torrent is reported as application/x-bittorrent by some file
     // managers and as octet-stream by others, so the content is checked when it is read.
-    val torrentPicker =
+    val filePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 text = ""
-                onTorrentPicked(uri)
+                onFilePicked(uri)
             }
         }
 
@@ -84,8 +85,8 @@ fun AddTaskDialog(
             isError = trimmed.isNotEmpty() && !valid,
         )
         TextButton(
-            text = stringResource(R.string.add_pick_torrent),
-            onClick = { torrentPicker.launch(arrayOf("*/*")) },
+            text = stringResource(R.string.add_pick_file),
+            onClick = { filePicker.launch(arrayOf("*/*")) },
         )
         DialogButtonBar(
             negative =

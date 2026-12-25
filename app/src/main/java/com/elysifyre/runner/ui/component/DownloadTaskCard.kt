@@ -43,6 +43,7 @@ fun DownloadTaskCard(
     task: DownloadTask,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     onPause: (() -> Unit)? = null,
     onResume: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
@@ -52,7 +53,11 @@ fun DownloadTaskCard(
     val colors = COUITheme.colorScheme
     val texts = COUITheme.textStyles
 
-    Card(modifier = modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+    // A tap on the card opens the details dialog (the page holds it in its overlays slot).
+    Card(
+        modifier = modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp),
+        onClick = onClick,
+    ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
