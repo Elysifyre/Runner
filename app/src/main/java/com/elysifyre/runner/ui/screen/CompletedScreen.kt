@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,12 +25,21 @@ import com.elysifyre.runner.data.MediaStoreExporter
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadTask
+import com.elysifyre.runner.domain.TaskFilter
 import com.elysifyre.runner.ui.CouiPage
+import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.TaskDetailDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
+import io.github.suqi8.coui.kmp.basic.Icon
+import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
+import io.github.suqi8.coui.kmp.basic.TopAppBarSearchBar
+import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
+import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -52,6 +63,11 @@ fun CompletedScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var saveAsTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
+    var confirmClearAll by remember { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val searchState = rememberTopAppBarSearchState(active = searching)
+    val pageListState = rememberLazyListState()
 
     /** Copies the finished task's URI and confirms it in the page snackbar. */
     fun copyLink(task: DownloadTask) {
@@ -70,6 +86,63 @@ fun CompletedScreen(
         modifier = modifier,
         bottomBar = bottomBar,
         snackbarHostState = snackbarHostState,
+        listState = pageListState,
+        searchState = searchState,
+        topBarBottomContent = {
+            TopAppBarSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                expanded = searching,
+                onExpandedChange = {
+                    searching = it
+                    if (!it) query = ""
+                },
+                cancelText = stringResource(R.string.common_cancel),
+                label = stringResource(R.string.search_hint),
+            )
+        },
+        actions = {
+            if (snapshot.completed.isNotEmpty()) {
+                IconButton(onClick = { confirmClearAll = true }) {
+                    Icon(
+                        imageVector = COUIIcons.Delete,
+                        contentDescription = stringResource(R.string.completed_clear_all),
+                        tint = COUITheme.colorScheme.labelPrimary,
+                    )
+                }
+            }
+        },
+        searchResults = {
+            val matches = TaskFilter.matching(snapshot.completed, query)
+            if (matches.isEmpty()) {
+                item(key = "search_empty") {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(top = 80.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        EmptyState(
+                            title = stringResource(R.string.search_empty_title),
+                            subtitle = stringResource(R.string.search_empty_summary),
+                        )
+                    }
+                }
+            } else {
+                items(matches, key = { "search-${it.gid}" }) { task ->
+                    DownloadTaskCard(
+                        task = task,
+                        onClick = { detailTarget = task },
+                        onCopyLink = { copyLink(task) },
+                        onRemove = {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching { RunnerEngine.repository.removeCompleted(task.gid) }
+                                    .onFailure { Log.e(TAG, "remove completed failed for ${task.gid}", it) }
+                            }
+                        },
+                        onExport = { saveAsTarget = task },
+                    )
+                }
+            }
+        },
         overlays = {
             NameDialog(
                 title = stringResource(R.string.completed_save_as_title),
@@ -104,6 +177,21 @@ fun CompletedScreen(
             TaskDetailDialog(
                 task = detailTask,
                 onDismiss = { detailTarget = null },
+            )
+            ConfirmDialog(
+                show = confirmClearAll,
+                title = stringResource(R.string.completed_clear_title),
+                summary = stringResource(R.string.completed_clear_summary),
+                confirmText = stringResource(R.string.completed_clear_title),
+                onDismiss = { confirmClearAll = false },
+                onConfirm = {
+                    confirmClearAll = false
+                    val gids = snapshot.completed.map { it.gid }
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { RunnerEngine.repository.removeCompleted(gids) }
+                            .onFailure { Log.e(TAG, "could not clear the completed list", it) }
+                    }
+                },
             )
         },
     ) {

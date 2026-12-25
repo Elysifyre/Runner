@@ -47,6 +47,9 @@
     <string name="downloads_action_speed_limit">限速</string>
     <string name="downloads_section_failed">失败</string>
     <string name="downloads_link_copied">已复制链接</string>
+    <string name="downloads_clear_failed">清除</string>
+    <string name="downloads_clear_failed_title">清除失败记录？</string>
+    <string name="downloads_clear_failed_summary">失败的记录会从列表移除，磁盘上的文件不受影响。</string>
 
     <!-- 失败原因提示（来自 aria2 的 errorCode） -->
     <string name="error_kind_network">网络问题</string>
@@ -80,6 +83,9 @@
     <string name="completed_save_as_summary">可以修改文件名</string>
     <string name="completed_save_as_label">文件名</string>
     <string name="completed_save_as_confirm">保存</string>
+    <string name="completed_clear_all">清除已完成</string>
+    <string name="completed_clear_title">清除已完成记录？</string>
+    <string name="completed_clear_summary">已完成的记录会从列表移除；已保存到「下载」目录的文件不受影响。</string>
 
     <!-- 添加下载 -->
     <string name="add_title">添加下载</string>
@@ -111,6 +117,26 @@
     <string name="settings_task_notifications_summary">每个下载任务单独显示一条通知</string>
     <string name="settings_notifications_blocked">通知已被系统关闭</string>
     <string name="settings_notifications_blocked_summary">点击在系统设置里允许通知</string>
+    <string name="settings_not_set">未设置</string>
+    <string name="settings_download_dir_info">%1$s\n\nAndroid 只允许应用写入自己在共享存储上的目录，而 aria2 需要真实文件路径（不能是 content://）。完成后的文件可以在「已完成」页保存到公共的「下载」目录。</string>
+
+    <string name="settings_section_network">网络</string>
+    <string name="settings_proxy">代理</string>
+    <string name="settings_proxy_summary">HTTP 代理，格式 [http://][用户名:密码@]主机[:端口]，例如 http://127.0.0.1:8080；留空则直连（aria2 不支持 SOCKS）</string>
+    <string name="settings_user_agent">User-Agent</string>
+    <string name="settings_user_agent_summary">每个请求携带的 User-Agent；留空使用 aria2 默认</string>
+    <string name="settings_referer">Referer</string>
+    <string name="settings_referer_summary">Referer 请求头；留空不发送</string>
+    <string name="settings_cookie">Cookie</string>
+    <string name="settings_cookie_summary">Cookie 请求头的值；留空不发送</string>
+
+    <string name="settings_section_bt">BitTorrent</string>
+    <string name="settings_seed_time">做种时长</string>
+    <string name="settings_seed_time_summary">种子下载完成后继续做种的时间</string>
+    <string name="bt_seed_off">不做种</string>
+    <string name="bt_seed_minutes">%1$d 分钟</string>
+    <string name="settings_trackers">Tracker</string>
+    <string name="settings_trackers_summary">以逗号分隔的 tracker 地址（bt-tracker）；留空使用 aria2 默认</string>
     <string name="settings_section_about">关于</string>
     <string name="settings_version">版本</string>
     <string name="settings_engine">引擎</string>
@@ -118,6 +144,11 @@
     <string name="settings_engine_summary_version">aria2 %1$s</string>
     <string name="settings_open_source">开源许可</string>
     <string name="settings_open_source_text">Runner 以 GPL-3.0-or-later 许可发布。它内置 aria2 1.37.0（GPL-2.0-or-later），由 OpenSSL 1.1.1w、libssh2 1.11.0、c-ares 1.21.0、libexpat 2.5.0 与 zlib 1.3 构建。界面：COUI 2.3.0（Apache-2.0）。</string>
+
+    <!-- 搜索 -->
+    <string name="search_hint">搜索</string>
+    <string name="search_empty_title">没有匹配的任务</string>
+    <string name="search_empty_summary">换个关键词或链接试试</string>
 
     <string name="common_ok">确定</string>
     <string name="common_cancel">取消</string>

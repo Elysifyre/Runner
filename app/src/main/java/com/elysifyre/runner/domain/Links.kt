@@ -24,4 +24,14 @@ object Links {
         val trimmed = text.trim()
         return trimmed.split(WHITESPACE).firstOrNull { isSupported(it) } ?: trimmed
     }
+
+    /**
+     * Every supported link in [text], in the order they appear and without duplicates.
+     *
+     * The add dialog takes several links at once (one per line, or separated by blanks), so a
+     * pasted list becomes one `addUri` per link — aria2 treats several URIs in *one* call as
+     * mirrors of the same file, which is not what a list of links means.
+     */
+    fun parseAll(text: String): List<String> =
+        text.split(WHITESPACE).filter { it.isNotEmpty() && isSupported(it) }.distinct()
 }

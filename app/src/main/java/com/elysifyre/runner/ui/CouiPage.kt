@@ -45,6 +45,8 @@ import io.github.suqi8.coui.kmp.basic.TopAppBarDefaults
 import io.github.suqi8.coui.kmp.basic.TopAppBarSearchState
 import io.github.suqi8.coui.kmp.basic.VerticalScrollBar
 import io.github.suqi8.coui.kmp.basic.rememberScrollBarAdapter
+import io.github.suqi8.coui.kmp.basic.topAppBarSearchContent
+import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
 import io.github.suqi8.coui.kmp.blur.LayerBackdrop
 import io.github.suqi8.coui.kmp.blur.TopAppBarGlow
 import io.github.suqi8.coui.kmp.blur.layerBackdrop
@@ -218,6 +220,8 @@ fun CouiPage(
     wide: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     topBarBottomContent: @Composable () -> Unit = {},
+    searchState: TopAppBarSearchState? = null,
+    searchResults: (LazyListScope.() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
@@ -233,24 +237,55 @@ fun CouiPage(
         topBarStyle = topBarStyle,
         wide = wide,
         actions = actions,
+        topBarSearchState = searchState,
         topBarBottomContent = topBarBottomContent,
         snackbarHostState = snackbarHostState,
         bottomBar = bottomBar,
         floatingActionButton = floatingActionButton,
     ) { scope ->
+        val resultsState = rememberLazyListState()
+        val state = searchState
+        // What to draw when the search is showing its results: the state and the results builder.
+        val visibleSearch =
+            if (state != null && searchResults != null && state.isResultsVisible) {
+                state to searchResults
+            } else {
+                null
+            }
+        val contentAdapter = rememberScrollBarAdapter(listState)
+        val resultsAdapter = rememberScrollBarAdapter(resultsState)
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.couiPageScroll(scope),
-                contentPadding = scope.contentPadding,
-                // COUI lists fling through SpringOverScroller, longer than Compose's default spline.
-                flingBehavior = rememberCOUIFlingBehavior(),
-            ) {
-                content()
-                item(key = "coui_page_tail") { Spacer(Modifier.height(32.dp)) }
+            // With a search bar the page behind it fades out and the results fade in, both
+            // driven by [TopAppBarSearchState] (docs/PLAN.md §4 rule 6).
+            if (state == null || state.isContentVisible) {
+                LazyColumn(
+                    state = listState,
+                    modifier =
+                        Modifier.couiPageScroll(scope).then(
+                            if (state != null) Modifier.topAppBarSearchContent(state) else Modifier,
+                        ),
+                    contentPadding = scope.contentPadding,
+                    // COUI lists fling through SpringOverScroller, longer than Compose's default spline.
+                    flingBehavior = rememberCOUIFlingBehavior(),
+                ) {
+                    content()
+                    item(key = "coui_page_tail") { Spacer(Modifier.height(32.dp)) }
+                }
+            }
+            if (visibleSearch != null) {
+                val (search, results) = visibleSearch
+                LazyColumn(
+                    state = resultsState,
+                    modifier = Modifier.couiPageScroll(scope).topAppBarSearchResults(search),
+                    contentPadding = scope.contentPadding,
+                    flingBehavior = rememberCOUIFlingBehavior(),
+                ) {
+                    results.invoke(this)
+                    item(key = "coui_results_tail") { Spacer(Modifier.height(32.dp)) }
+                }
             }
             VerticalScrollBar(
-                adapter = rememberScrollBarAdapter(listState),
+                adapter = if (visibleSearch != null) resultsAdapter else contentAdapter,
                 modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                 trackPadding = scope.contentPadding,
             )

@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.6（已发布）
-> 状态: 阶段 10（v0.6：通知按钮 + 队列调序 + 每任务限速 + 权限引导 + gid 重复键崩溃修复）已完成并在真机验证
+> 版本: v0.7（已发布）
+> 状态: 阶段 11（v0.7：搜索筛选 + 批量操作 + 网络/BT 设置 + octet-stream 分享）已完成并在真机验证
 > 最后更新: 2026-12-25
 
 ---
@@ -353,6 +353,12 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 29 | 每次轮询都 `notify()` 同一条通知（内容不变也重发） | ✅ 已修（v0.6）：汇总通知按「任务数 / 全局速度 / 已完成字节」签名、每任务通知按「状态 / 完成 / 总量 / 速度」签名，签名不变就不重发；顺带让通知栏能被 `uiautomator` dump 到静止状态 |
 | 30 | 等待中的任务不能调整队列顺序 | ✅ 已修（v0.6）：`Aria2RpcClient.changePosition`（`POS_CUR` ±1）/ `DownloadRepository.moveInQueue`，等待中任务的卡片上有上移/下移按钮（`COUIIcons.ExpandLess` / `ExpandMore`，首/尾不显示对应按钮） |
 | 31 | 只能全局限速，不能给单个任务限速 | ✅ 已修（v0.6）：详情对话框 negative 位「限速」→ `TaskSpeedLimitDialog`（`OverlaySingleChoiceDialog`，档位来自 `SpeedLimits.CHOICES_KB`，打开时用 `aria2.getOption` 读当前值）→ `aria2.changeOption(max-download-limit)` |
+| 32 | 任务多了没法找（README 的 *Still planned: task search and filtering*） | ✅ 已修（v0.7）：下载页与已完成页都有 COUI `TopAppBarSearchBar` + `rememberTopAppBarSearchState`（§4 rule 6：`CouiPage` 新增 `searchState` / `searchResults`，内容与结果各自 `LazyColumn` + `topAppBarSearchContent/Results`）；`TaskFilter.matching` 按名称或链接忽略大小写过滤，空查询返回全部，无匹配显示「没有匹配的任务」 |
+| 33 | 没地方改代理 / UA / Referer / Cookie | ✅ 已修（v0.7）：设置页「网络」组，四项文本设置存 `Aria2Settings`，写进 `aria2.conf`（`all-proxy` / `user-agent` / `referer` / `header=Cookie: …`），改完 `RunnerEngine.restartEngine()` 重启引擎让新 conf 生效（aria2 SIGTERM 存 session，任务自动续）；代理用 `ProxyUrl.isValid` 按 aria2 格式 `[http://][user[:pass]@]host[:port]` 校验——aria2 不支持 SOCKS，`socks5://` 会让它启动即退出 |
+| 34 | BT：做种时长写死 `seed-time=0`，没有 tracker 设置 | ✅ 已修（v0.7）：设置页「BitTorrent」组——做种时长下拉（不做种 / 5 / 30 / 60 分钟）写 `seed-time`；Tracker 文本框写 `bt-tracker` |
+| 35 | 「失败」「已完成」只能逐条删；一次只能加一个链接 | ✅ 已修（v0.7）：「失败」标题右侧「清除」+ 「已完成」顶栏删除图标，各带确认框（`ConfirmDialog` → `DownloadRepository.removeCompleted(gids)`）；`AddTaskDialog` 支持多行/空格分隔的多个链接（`Links.parseAll`，每条一次 `addUri`） |
+| 36 | 部分文件管理器把 `.torrent` 报成 `application/octet-stream`，Runner 不出现在分享列表里（v0.5 有意为之） | ✅ 已修（v0.7）：`SEND` 过滤器加上 `application/octet-stream`（内容仍由 `PickedFiles` 校验，非种子/Metalink 会提示「这不是 .torrent 或 Metalink 文件」）；另外新增 `SEND_MULTIPLE` 一次分享多个文件 |
+| 37 | 下载目录那一行点开只显示路径，看不出「为什么不能自选目录」 | ✅ 已修（v0.7）：弹窗带上说明（Android 只允许写应用自己的共享存储目录，aria2 需要真实路径而非 content://，完成文件可在「已完成」页导出到公共下载目录）；`InfoDialog` 支持标题 |
 | 20 | 从浏览器 / 其它 App 分享链接给 Runner 没有入口（只能进 App 手动粘贴） | ✅ 已修（v0.4）：`MainActivity` 加 `ACTION_SEND` + `text/plain` intent-filter、`launchMode=singleTop` + `onNewIntent`；`Links.firstLink` 从分享文本里挑第一个受支持的链接；落在下载页「添加下载」对话框并预填（`AddTaskDialog(prefill = …)`，优先于剪贴板） |
 | 21 | 设置页没有限速 / 并行下载数（v0.3 release notes 里还写着 *Still planned*） | ✅ 已修（v0.4）：两个 `OverlayDropdownPreference`（限速 不限 / 256 KB/s / 512 KB/s / 1 / 2 / 5 MB/s；并行 1–5）；存 prefs 并写进 `aria2.conf`（`max-overall-download-limit` / `max-concurrent-downloads`）；引擎在跑时用 `aria2.changeGlobalOption` 立即生效（`RunnerEngine.setLimits`） |
 
@@ -658,6 +664,7 @@ notification / RPC / logcat）**
 **已知限制**
 
 - 每任务通知没有单任务操作按钮（暂停/继续只有汇总通知上有「全部暂停/全部开始/停止」）。
+  → **v0.6 已加**：进度通知带「暂停/继续」+「删除」。
 - `DownloadService` 结束时会把每任务通知一起撤掉（用户划掉 App 时不会留下进度通知）。
 - 分享 `.torrent` 只认 `application/x-bittorrent` / `application/metalink4+xml`；某些文件管理器把
   种子报成 `application/octet-stream`，这类分享不会出现在 Runner 的选择列表里（有意为之）。
@@ -689,6 +696,66 @@ notification / RPC / logcat）**
   回退 `ACTION_APPLICATION_DETAILS_SETTINGS`），每 2s 重读。
 - **通知去重**：`updateSummary` 用「任务数 / 全局速度 / 已完成字节」签名，`showTaskProgress` 用
   「状态 / 完成 / 总量 / 速度」签名，签名不变就不 `notify`。
+- **搜索/筛选**：`CouiPage` 增加 `searchState: TopAppBarSearchState?` 与 `searchResults:
+  (LazyListScope.() -> Unit)?`：内容列表走 `Modifier.topAppBarSearchContent(state)`
+  （`isContentVisible` 时显示），结果列表走 `Modifier.topAppBarSearchResults(state)`
+  （`isResultsVisible` 时显示），滚动条跟随当前可见的那个；下载页与已完成页各自
+  `rememberSaveable` 的 `searching`/`query` + `rememberTopAppBarSearchState(active = searching)`
+  + `TopAppBarSearchBar(...)` 放进 `topBarBottomContent`。过滤逻辑是
+  `TaskFilter.matching(tasks, query)`（名称或 `uri` 含查询、忽略大小写；空查询原样返回）。
+- **网络设置**：`Aria2Settings` 新增 `all_proxy` / `user_agent` / `referer` / `cookie`（默认空）；
+  `Aria2Options` 仅非空时写 `all-proxy` / `user-agent` / `referer` / `header=Cookie: …`；
+  `Aria2ProcessManager` 暴露同名属性；`RunnerEngine.restartEngine()`（引擎在跑时 stop + start）
+  由 `RunnerApp` 的 `onEngineSettingsChanged` 在 IO 线程调用；设置页「网络」组四个
+  `ArrowPreference` 各弹一个复用 `NameDialog` 的文本框，代理用 `ProxyUrl.isValid` 校验。
+- **BT 设置**：`seed_time_minutes`（`seed-time`，下拉 不做种 / 5 / 30 / 60 分钟）+
+  `bt_trackers`（`bt-tracker`，文本框）。
+- **批量操作**：`DownloadRepository.removeCompleted(gids: List<String>)`；「失败」
+  `PreferenceCategory(endWidget = TextButton 「清除」)`、已完成页顶栏删除图标 →
+  `ConfirmDialog`（新组件）→ 批量删；`AddTaskDialog.onConfirm` 改为 `(List<String>) -> Unit`，
+  输入框多行（`singleLine = false, minLines = 1, maxLines = 5`），确认时 `Links.parseAll`，
+  `DownloadsScreen` 对每条链接各调一次 `addUri`（aria2 把一次调用里的多个 URI 当镜像）。
+- **分享**：`SEND` 过滤器加 `application/octet-stream`；新增 `SEND_MULTIPLE`；
+  `MainActivity.sharedStreams(intent): List<Uri>`（`ACTION_SEND` / `ACTION_SEND_MULTIPLE`
+  `getParcelableArrayListExtra` / `ACTION_VIEW`）→ `RunnerApp(sharedFiles)` →
+  `DownloadsScreen(pendingFiles)`。
+- **下载目录说明**：`settings_download_dir_info` 多行文案；`InfoDialog` 改成接收
+  `DialogInfo(title, body)`。
+
+**真机验证（Realme RMX3366 / Android 14，`4165d652`，文本方式）**
+
+- **多链接**：添加对话框输入 `https://example.com/a.zip https://example.com/b.zip` → 点「下载」
+  → 「失败」分组出现 `a.zip` 与 `b.zip` 两张卡（各自一条 `addUri`）。
+- **搜索**：下载页点「搜索」输入 `a.zip` → 结果只剩 `a.zip`（`b.zip` 被过滤）；输入无匹配串 →
+  「没有匹配的任务」；点「取消」回到原列表。
+- **清除失败**：点「失败」右侧「清除」→ 确认框（清除失败记录？/ 失败的记录会从列表移除…）→
+  确认后回到空态「暂无下载」。
+- **清除已完成**：下载 `NOTICE` 完成后进已完成页 → 顶栏「清除已完成」→ 确认 → 「还没有记录」。
+- **octet-stream 分享**：`am start -a SEND -t application/octet-stream --eu
+  android.intent.extra.STREAM file:///data/user/0/com.elysifyre.runner/files/t1.torrent` →
+  任务 `hello 0 B / 5 B` 入队。
+- **网络设置**：先把代理填成 `socks5://127.0.0.1:1080`（旧文案的示例）→ 保存 → 引擎重启后
+  `errorCode=28 … '--all-proxy' … unrecognized proxy format`，aria2 启动即退出、watchdog 60s
+  重试一直失败 → 由此确认 **aria2 不支持 SOCKS 代理**；随即加 `ProxyUrl` 校验并把文案改成 HTTP
+  代理格式，清空代理后引擎干净启动（`aria2.conf` 无 `all-proxy` 行）。再填
+  `http://127.0.0.1:8080` → 引擎重启（pid 28620 → 28817），`aria2.conf` 出现
+  `all-proxy=http://127.0.0.1:8080`，`aria2.getGlobalOption` 回报
+  `all-proxy=http://127.0.0.1:8080/`；清空后该行消失。
+- **BT**：做种时长选 `30 分钟` → prefs `seed_time_minutes=30` + conf `seed-time=30` + 引擎重启
+  （pid 变）；改回「不做种」→ `seed-time=0`。
+- **下载目录**：点开弹窗显示「下载目录」标题 + 路径 + 说明（Android 只允许写应用自己目录 /
+  aria2 要真实路径 / 可用已完成页导出）。
+- **未能自动化**：`SEND_MULTIPLE`（`am` 构造不出 `ArrayList<Uri>` 的 extra）；它与 `SEND` 共用
+  `sharedStreams`，只做了代码审阅。
+- 构建：`ktlintCheck testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL；单测 **70** 个
+  （新增 `TaskFilterTest` 4、`ProxyUrlTest` 4，`LinksTest` +2、`Aria2OptionsTest` +1）。
+
+**已知限制**
+
+- 代理只接受 HTTP 代理（aria2 无 SOCKS 支持）；格式不对时输入框标红、确定按钮禁用。
+- 网络/BT 设置改完会重启引擎：aria2 存 session 后恢复，任务继续，但正在传输的连接会重连。
+- `bt-tracker` 原样传给 aria2，不校验；`user-agent` / `referer` / `cookie` 同理。
+- 搜索只匹配名称与链接，不搜路径与错误信息。
 
 **真机验证（Realme RMX3366 / Android 14，`4165d652`，文本方式）**
 
@@ -755,6 +822,12 @@ notification / RPC / logcat）**
 | **M1 · 引擎跑通** | 阶段 1–2 完成；能在模拟器里 aria2 下载真实文件 | 3–4 天 |
 | **M2 · 可用下载器** | 阶段 3–4；三页 COUI UI + 前台服务 | 3–4 天 |
 | **M3 · 开源首发 v0.1** | 阶段 5；README/许可/CI/release | 2–3 天 |
+| **v0.2** | `.torrent`、失败列表 + 重试、复制链接、导出改名、session 恢复 | 已发布 |
+| **v0.3** | Metalink、下载前改名、任务详情、电池优化豁免、开机恢复 | 已发布 |
+| **v0.4** | 分享链接进来、限速、并行下载数（运行中生效） | 已发布 |
+| **v0.5** | 每任务通知、引擎崩溃重启/端口占用重试、失败原因分类、分享种子文件 | 已发布 |
+| **v0.6** | 每任务通知按钮、队列调序、每任务限速、通知权限引导、gid 重复键崩溃修复 | 已发布 |
+| **v0.7**（当前） | 搜索筛选、批量清除/多链接添加、网络与 BT 设置、octet-stream / 多文件分享 | 已发布 |
 
 ---
 

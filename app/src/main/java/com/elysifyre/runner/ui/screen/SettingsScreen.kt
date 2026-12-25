@@ -21,9 +21,11 @@ import androidx.core.app.NotificationManagerCompat
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.Formatters
+import com.elysifyre.runner.domain.ProxyUrl
 import com.elysifyre.runner.domain.SpeedLimits
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.CouiTopBarStyle
+import com.elysifyre.runner.ui.component.NameDialog
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
@@ -55,10 +57,59 @@ fun SettingsScreen(
     onMaxConcurrentChange: (Int) -> Unit = {},
     taskNotifications: Boolean = true,
     onTaskNotificationsChange: (Boolean) -> Unit = {},
+    onEngineSettingsChanged: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
 ) {
-    var dialog by remember { mutableStateOf<String?>(null) }
+    var dialog by remember { mutableStateOf<DialogInfo?>(null) }
+    var editing by remember { mutableStateOf<SettingField?>(null) }
     val context = LocalContext.current
+    val manager = RunnerEngine.processManager
+    var proxy by remember { mutableStateOf(manager.proxy) }
+    var userAgent by remember { mutableStateOf(manager.userAgent) }
+    var referer by remember { mutableStateOf(manager.referer) }
+    var cookie by remember { mutableStateOf(manager.cookie) }
+    var trackers by remember { mutableStateOf(manager.trackers) }
+    var seedTimeMinutes by remember { mutableStateOf(manager.seedTimeMinutes) }
+
+    /** The value shown for [field]; also what its dialog starts with. */
+    fun valueOf(field: SettingField): String =
+        when (field) {
+            SettingField.Proxy -> proxy
+            SettingField.UserAgent -> userAgent
+            SettingField.Referer -> referer
+            SettingField.Cookie -> cookie
+            SettingField.Trackers -> trackers
+        }
+
+    /** Persists [field] and asks the caller to restart the engine so aria2.conf is re-read. */
+    fun applyField(
+        field: SettingField,
+        value: String,
+    ) {
+        when (field) {
+            SettingField.Proxy -> {
+                proxy = value
+                manager.proxy = value
+            }
+            SettingField.UserAgent -> {
+                userAgent = value
+                manager.userAgent = value
+            }
+            SettingField.Referer -> {
+                referer = value
+                manager.referer = value
+            }
+            SettingField.Cookie -> {
+                cookie = value
+                manager.cookie = value
+            }
+            SettingField.Trackers -> {
+                trackers = value
+                manager.trackers = value
+            }
+        }
+        onEngineSettingsChanged()
+    }
     val powerManager = remember(context) { context.getSystemService(PowerManager::class.java) }
     // The exemption is granted in a separate system screen, so the row re-reads it while the
     // page is on screen instead of only when it is first composed.
@@ -82,6 +133,15 @@ fun SettingsScreen(
         engineVersion?.let { stringResource(R.string.settings_engine_summary_version, it) }
             ?: stringResource(R.string.settings_engine_summary)
     val licenceText = stringResource(R.string.settings_open_source_text)
+    val notSet = stringResource(R.string.settings_not_set)
+    val downloadDirInfo = stringResource(R.string.settings_download_dir_info, downloadDir)
+    val seedOff = stringResource(R.string.bt_seed_off)
+    val seedLabels =
+        remember(seedOff, context) {
+            SEED_TIME_CHOICES.map { minutes ->
+                if (minutes <= 0) seedOff else context.getString(R.string.bt_seed_minutes, minutes)
+            }
+        }
     val unlimitedLabel = stringResource(R.string.settings_speed_unlimited)
     val speedLabels =
         remember(unlimitedLabel) {
@@ -106,9 +166,26 @@ fun SettingsScreen(
         bottomBar = bottomBar,
         overlays = {
             InfoDialog(
-                show = dialog,
+                dialog = dialog,
                 onDismiss = { dialog = null },
             )
+            editing?.let { field ->
+                NameDialog(
+                    title = stringResource(fieldTitle(field)),
+                    summary = stringResource(fieldSummary(field)),
+                    label = stringResource(fieldLabel(field)),
+                    confirmText = stringResource(R.string.common_ok),
+                    initialName = valueOf(field),
+                    onDismiss = { editing = null },
+                    onConfirm = { value ->
+                        editing = null
+                        applyField(field, value)
+                    },
+                    // Any text is a value here, including an empty one (which clears the option);
+                    // the proxy is the one that has a format aria2 would refuse at startup.
+                    isValid = { value -> field != SettingField.Proxy || ProxyUrl.isValid(value) },
+                )
+            }
         },
     ) {
         item(key = "download_category") {
@@ -123,7 +200,13 @@ fun SettingsScreen(
                         ArrowPreference(
                             title = stringResource(R.string.settings_download_dir),
                             summary = downloadDir,
-                            onClick = { dialog = downloadDir },
+                            onClick = {
+                                dialog =
+                                    DialogInfo(
+                                        context.getString(R.string.settings_download_dir),
+                                        downloadDirInfo,
+                                    )
+                            },
                         )
                     }
                     item {
@@ -194,11 +277,90 @@ fun SettingsScreen(
                                 ),
                             onClick = {
                                 if (batteryExempt) {
-                                    dialog = context.getString(R.string.settings_battery_summary_on)
+                                    dialog =
+                                        DialogInfo(
+                                            context.getString(R.string.settings_battery),
+                                            context.getString(R.string.settings_battery_summary_on),
+                                        )
                                 } else {
                                     requestIgnoreBatteryOptimization(context)
                                 }
                             },
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "network_category") {
+            PreferenceCategory(title = stringResource(R.string.settings_section_network))
+        }
+        item(key = "network_card") {
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            ) {
+                CardListGroup {
+                    item {
+                        // These four go into aria2.conf, so they reach aria2 when the engine
+                        // restarts — the caller does that right after a value changes.
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_proxy),
+                            summary = proxy.ifBlank { notSet },
+                            onClick = { editing = SettingField.Proxy },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_user_agent),
+                            summary = userAgent.ifBlank { notSet },
+                            onClick = { editing = SettingField.UserAgent },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_referer),
+                            summary = referer.ifBlank { notSet },
+                            onClick = { editing = SettingField.Referer },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_cookie),
+                            summary = cookie.ifBlank { notSet },
+                            onClick = { editing = SettingField.Cookie },
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "bt_category") {
+            PreferenceCategory(title = stringResource(R.string.settings_section_bt))
+        }
+        item(key = "bt_card") {
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            ) {
+                CardListGroup {
+                    item {
+                        OverlayDropdownPreference(
+                            items = seedLabels,
+                            selectedIndex = SEED_TIME_CHOICES.indexOf(seedTimeMinutes).coerceAtLeast(0),
+                            title = stringResource(R.string.settings_seed_time),
+                            summary = stringResource(R.string.settings_seed_time_summary),
+                            onSelectedIndexChange = { index ->
+                                val minutes = SEED_TIME_CHOICES[index]
+                                seedTimeMinutes = minutes
+                                manager.seedTimeMinutes = minutes
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_trackers),
+                            summary = trackers.ifBlank { notSet },
+                            onClick = { editing = SettingField.Trackers },
                         )
                     }
                 }
@@ -217,13 +379,17 @@ fun SettingsScreen(
                         ArrowPreference(
                             title = stringResource(R.string.settings_engine),
                             summary = engineText,
-                            onClick = { dialog = engineText },
+                            onClick = {
+                                dialog = DialogInfo(context.getString(R.string.settings_engine), engineText)
+                            },
                         )
                     }
                     item {
                         ArrowPreference(
                             title = stringResource(R.string.settings_open_source),
-                            onClick = { dialog = licenceText },
+                            onClick = {
+                                dialog = DialogInfo(context.getString(R.string.settings_open_source), licenceText)
+                            },
                         )
                     }
                 }
@@ -233,19 +399,19 @@ fun SettingsScreen(
 }
 
 /**
- * A simple info dialog: the [show] string is the body, one "OK" button closes it.
+ * A simple info dialog: [dialog] carries a title and a body, one "OK" button closes it.
  */
 @Composable
 private fun InfoDialog(
-    show: String?,
+    dialog: DialogInfo?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     OverlayDialog(
-        show = show != null,
+        show = dialog != null,
         modifier = modifier,
-        title = stringResource(R.string.settings_title),
-        summary = show.orEmpty(),
+        title = dialog?.title.orEmpty(),
+        summary = dialog?.body.orEmpty(),
         onDismissRequest = onDismiss,
     ) {
         DialogButtonBar(
@@ -315,3 +481,35 @@ private fun requestIgnoreBatteryOptimization(context: Context) {
 }
 
 private const val TAG = "SettingsScreen"
+
+/** What an info dialog shows: a title and a body. */
+private data class DialogInfo(
+    val title: String,
+    val body: String,
+)
+
+/** The text settings, each edited through its own dialog. */
+private enum class SettingField { Proxy, UserAgent, Referer, Cookie, Trackers }
+
+private fun fieldTitle(field: SettingField): Int =
+    when (field) {
+        SettingField.Proxy -> R.string.settings_proxy
+        SettingField.UserAgent -> R.string.settings_user_agent
+        SettingField.Referer -> R.string.settings_referer
+        SettingField.Cookie -> R.string.settings_cookie
+        SettingField.Trackers -> R.string.settings_trackers
+    }
+
+private fun fieldLabel(field: SettingField): Int = fieldTitle(field)
+
+private fun fieldSummary(field: SettingField): Int =
+    when (field) {
+        SettingField.Proxy -> R.string.settings_proxy_summary
+        SettingField.UserAgent -> R.string.settings_user_agent_summary
+        SettingField.Referer -> R.string.settings_referer_summary
+        SettingField.Cookie -> R.string.settings_cookie_summary
+        SettingField.Trackers -> R.string.settings_trackers_summary
+    }
+
+/** The `seed-time` values offered, in minutes; 0 stops seeding when the data is complete. */
+private val SEED_TIME_CHOICES = listOf(0, 5, 30, 60)

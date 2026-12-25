@@ -38,6 +38,54 @@ class Aria2Settings(
 
     fun sessionFile(dir: String): String = "$dir/aria2.session"
 
+    /** `all-proxy` URL for every download; empty means a direct connection. */
+    val proxy: String
+        get() = prefs.getString(KEY_PROXY, "").orEmpty()
+
+    fun setProxy(value: String) {
+        prefs.edit().putString(KEY_PROXY, value.trim()).apply()
+    }
+
+    /** `user-agent` sent with every request; empty keeps aria2's own. */
+    val userAgent: String
+        get() = prefs.getString(KEY_USER_AGENT, "").orEmpty()
+
+    fun setUserAgent(value: String) {
+        prefs.edit().putString(KEY_USER_AGENT, value.trim()).apply()
+    }
+
+    /** `referer` sent with every request; empty sends none. */
+    val referer: String
+        get() = prefs.getString(KEY_REFERER, "").orEmpty()
+
+    fun setReferer(value: String) {
+        prefs.edit().putString(KEY_REFERER, value.trim()).apply()
+    }
+
+    /** Value of the `Cookie:` request header; empty sends none. */
+    val cookie: String
+        get() = prefs.getString(KEY_COOKIE, "").orEmpty()
+
+    fun setCookie(value: String) {
+        prefs.edit().putString(KEY_COOKIE, value.trim()).apply()
+    }
+
+    /** `seed-time` in minutes; 0 stops seeding as soon as a torrent's data is complete. */
+    val seedTimeMinutes: Int
+        get() = prefs.getInt(KEY_SEED_TIME, 0).coerceAtLeast(0)
+
+    fun setSeedTimeMinutes(minutes: Int) {
+        prefs.edit().putInt(KEY_SEED_TIME, minutes.coerceAtLeast(0)).apply()
+    }
+
+    /** `bt-tracker`: comma separated tracker URLs; empty uses aria2's default trackers. */
+    val trackers: String
+        get() = prefs.getString(KEY_TRACKERS, "").orEmpty()
+
+    fun setTrackers(value: String) {
+        prefs.edit().putString(KEY_TRACKERS, value.trim()).apply()
+    }
+
     /**
      * Picks a different RPC port and keeps it from then on.
      *
@@ -68,6 +116,12 @@ class Aria2Settings(
         const val KEY_SECRET = "rpc_secret"
         const val KEY_MAX_DOWNLOAD_LIMIT = "max_download_limit_kb"
         const val KEY_MAX_CONCURRENT = "max_concurrent_downloads"
+        const val KEY_PROXY = "all_proxy"
+        const val KEY_USER_AGENT = "user_agent"
+        const val KEY_REFERER = "referer"
+        const val KEY_COOKIE = "cookie"
+        const val KEY_SEED_TIME = "seed_time_minutes"
+        const val KEY_TRACKERS = "bt_trackers"
         const val DEFAULT_MAX_CONCURRENT = 3
         const val MAX_CONCURRENT_LIMIT = 10
     }

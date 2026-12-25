@@ -152,6 +152,17 @@ class DownloadRepository(
      */
     fun removeCompleted(gid: String) = client.removeDownloadResult(gid)
 
+    /**
+     * Drops several finished/failed records at once (the "clear" actions on both lists).
+     * Returns how many aria2 accepted; a failure on one GID does not stop the rest.
+     */
+    fun removeCompleted(gids: List<String>): Int =
+        gids.count { gid ->
+            runCatching { client.removeDownloadResult(gid) }
+                .onFailure { Log.w(TAG, "could not drop the result of $gid", it) }
+                .isSuccess
+        }
+
     fun pauseAll() = client.pauseAll()
 
     /**

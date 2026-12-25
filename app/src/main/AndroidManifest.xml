@@ -42,7 +42,9 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
-            <!-- A shared .torrent / Metalink file is read and queued straight away. -->
+            <!-- A shared .torrent / Metalink file is read and queued straight away. Several file
+                 managers report a .torrent as application/octet-stream, so that type is claimed as
+                 well; the content check in PickedFiles turns away anything that is not one. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 
@@ -50,6 +52,17 @@
 
                 <data android:mimeType="application/x-bittorrent" />
                 <data android:mimeType="application/metalink4+xml" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <!-- Sharing several .torrent / Metalink files at once. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="application/x-bittorrent" />
+                <data android:mimeType="application/metalink4+xml" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
             <!-- "Open with Runner" for the same two types. -->
             <intent-filter>

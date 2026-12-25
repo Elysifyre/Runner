@@ -22,6 +22,18 @@ data class Aria2Options(
     val maxDownloadLimitKb: Int = 0,
     val autoFileRenaming: Boolean = true,
     val allowOverwrite: Boolean = false,
+    /** `all-proxy` URL; empty connects directly. */
+    val proxy: String = "",
+    /** `user-agent`; empty keeps aria2's own. */
+    val userAgent: String = "",
+    /** `referer` header; empty sends none. */
+    val referer: String = "",
+    /** Value of the `Cookie:` header; empty sends none. */
+    val cookie: String = "",
+    /** `seed-time` in minutes: 0 ends seeding as soon as the data is complete. */
+    val seedTimeMinutes: Int = 0,
+    /** `bt-tracker`: comma separated tracker URLs; empty keeps aria2's defaults. */
+    val trackers: String = "",
 ) {
     /** Lines written to aria2.conf (one `key=value` per line). */
     fun toConfLines(): List<String> =
@@ -46,8 +58,14 @@ data class Aria2Options(
             add("follow-metalink=false")
             // A magnet / .torrent download keeps *seeding* after the data is complete, and
             // aria2 reports it as "active" until seeding stops — it would never reach
-            // "complete". seed-time=0 ends seeding as soon as the download finishes.
-            add("seed-time=0")
+            // "complete". seed-time=0 (the default here) ends seeding as soon as the download
+            // finishes; a longer time keeps the task seeding for that many minutes.
+            add("seed-time=$seedTimeMinutes")
+            if (proxy.isNotBlank()) add("all-proxy=$proxy")
+            if (userAgent.isNotBlank()) add("user-agent=$userAgent")
+            if (referer.isNotBlank()) add("referer=$referer")
+            if (cookie.isNotBlank()) add("header=Cookie: $cookie")
+            if (trackers.isNotBlank()) add("bt-tracker=$trackers")
             add("quiet=false")
             add("log-level=notice")
             if (!caCertificate.isNullOrEmpty()) add("ca-certificate=$caCertificate")

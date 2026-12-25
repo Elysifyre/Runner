@@ -50,8 +50,8 @@ fun RunnerApp(
     onBlurEnabledChange: (Boolean) -> Unit = {},
     sharedUrl: String? = null,
     onSharedUrlHandled: () -> Unit = {},
-    sharedFile: Uri? = null,
-    onSharedFileHandled: () -> Unit = {},
+    sharedFiles: List<Uri> = emptyList(),
+    onSharedFilesHandled: () -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(Tab.Downloads) }
     val snapshot by rememberDownloadSnapshot()
@@ -95,10 +95,10 @@ fun RunnerApp(
         if (restore) DownloadService.start(context)
     }
 
-    // A link (or a .torrent / Metalink file) shared into Runner from another app lands on the
-    // Downloads page, where the add dialog opens with it filled in or the file is queued.
-    LaunchedEffect(sharedUrl, sharedFile) {
-        if (sharedUrl != null || sharedFile != null) tab = Tab.Downloads
+    // A link (or .torrent / Metalink files) shared into Runner from another app lands on the
+    // Downloads page, where the add dialog opens with it filled in or the files are queued.
+    LaunchedEffect(sharedUrl, sharedFiles) {
+        if (sharedUrl != null || sharedFiles.isNotEmpty()) tab = Tab.Downloads
     }
 
     var speedLimitKb by remember { mutableStateOf(RunnerEngine.processManager.maxDownloadLimitKb) }
@@ -148,8 +148,8 @@ fun RunnerApp(
                     bottomBar = bottomBar,
                     pendingUrl = sharedUrl,
                     onPendingUrlHandled = onSharedUrlHandled,
-                    pendingFile = sharedFile,
-                    onPendingFileHandled = onSharedFileHandled,
+                    pendingFiles = sharedFiles,
+                    onPendingFilesHandled = onSharedFilesHandled,
                 )
             Tab.Completed ->
                 CompletedScreen(
@@ -167,6 +167,12 @@ fun RunnerApp(
                     onMaxConcurrentChange = { count -> updateLimits(parallel = count) },
                     taskNotifications = taskNotifications,
                     onTaskNotificationsChange = { enabled -> updateTaskNotifications(enabled) },
+                    onEngineSettingsChanged = {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.restartEngine() }
+                                .onFailure { Log.w(TAG, "could not restart the engine", it) }
+                        }
+                    },
                     bottomBar = bottomBar,
                 )
         }

@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,8 +30,10 @@ import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
+import com.elysifyre.runner.domain.TaskFilter
 import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.CouiPage
+import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.TaskDetailDialog
@@ -39,6 +43,9 @@ import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
+import io.github.suqi8.coui.kmp.basic.TextButton
+import io.github.suqi8.coui.kmp.basic.TopAppBarSearchBar
+import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
 import io.github.suqi8.coui.kmp.icon.extended.Pause
@@ -62,14 +69,19 @@ fun DownloadsScreen(
     bottomBar: @Composable () -> Unit = {},
     pendingUrl: String? = null,
     onPendingUrlHandled: () -> Unit = {},
-    pendingFile: Uri? = null,
-    onPendingFileHandled: () -> Unit = {},
+    pendingFiles: List<Uri> = emptyList(),
+    onPendingFilesHandled: () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var renameTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var speedLimitTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var prefill by remember { mutableStateOf<String?>(null) }
+    var confirmClearFailed by remember { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val searchState = rememberTopAppBarSearchState(active = searching)
+    val pageListState = rememberLazyListState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -88,6 +100,17 @@ fun DownloadsScreen(
     fun copyLink(task: DownloadTask) {
         clipboard.setText(AnnotatedString(task.uri))
         scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.downloads_link_copied)) }
+    }
+
+    /** Runs one task action off the main thread and logs a failure instead of crashing. */
+    fun taskAction(
+        task: DownloadTask,
+        label: String,
+        action: () -> Unit,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            runCatching { action() }.onFailure { Log.e(TAG, "$label failed for ${task.gid}", it) }
+        }
     }
 
     /**
@@ -176,11 +199,11 @@ fun DownloadsScreen(
         }
     }
 
-    // A .torrent / Metalink file shared into Runner from another app: queue it straight away.
-    LaunchedEffect(pendingFile) {
-        val uri = pendingFile ?: return@LaunchedEffect
-        onPendingFileHandled()
-        addPickedFile(uri)
+    // .torrent / Metalink files shared into Runner from another app: queue them straight away.
+    LaunchedEffect(pendingFiles) {
+        if (pendingFiles.isEmpty()) return@LaunchedEffect
+        onPendingFilesHandled()
+        pendingFiles.forEach { addPickedFile(it) }
     }
 
     // The dialog follows the task: aria2 is polled every second, so the numbers in it stay live.
@@ -194,6 +217,21 @@ fun DownloadsScreen(
         modifier = modifier,
         bottomBar = bottomBar,
         snackbarHostState = snackbarHostState,
+        listState = pageListState,
+        searchState = searchState,
+        topBarBottomContent = {
+            TopAppBarSearchBar(
+                query = query,
+                onQueryChange = { query = it },
+                expanded = searching,
+                onExpandedChange = {
+                    searching = it
+                    if (!it) query = ""
+                },
+                cancelText = stringResource(R.string.common_cancel),
+                label = stringResource(R.string.search_hint),
+            )
+        },
         actions = {
             if (snapshot.running.isNotEmpty()) {
                 IconButton(
@@ -234,6 +272,55 @@ fun DownloadsScreen(
                 )
             }
         },
+        searchResults = {
+            val matches = TaskFilter.matching(snapshot.running + snapshot.failed, query)
+            if (matches.isEmpty()) {
+                item(key = "search_empty") {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(top = 80.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        EmptyState(
+                            title = stringResource(R.string.search_empty_title),
+                            subtitle = stringResource(R.string.search_empty_summary),
+                        )
+                    }
+                }
+            } else {
+                items(matches, key = { "search-${it.gid}" }) { task ->
+                    DownloadTaskCard(
+                        task = task,
+                        onClick = { detailTarget = task },
+                        onPause =
+                            if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                                { taskAction(task, "pause") { RunnerEngine.repository.pause(task.gid) } }
+                            } else {
+                                null
+                            },
+                        onResume =
+                            if (task.status == DownloadStatus.Paused) {
+                                { taskAction(task, "unpause") { RunnerEngine.repository.unpause(task.gid) } }
+                            } else {
+                                null
+                            },
+                        onRetry =
+                            if (task.status == DownloadStatus.Error) {
+                                { taskAction(task, "retry") { RunnerEngine.repository.retry(task) } }
+                            } else {
+                                null
+                            },
+                        onCopyLink = { copyLink(task) },
+                        onRemove = {
+                            if (task.status == DownloadStatus.Error) {
+                                taskAction(task, "remove") { RunnerEngine.repository.removeCompleted(task.gid) }
+                            } else {
+                                taskAction(task, "remove") { RunnerEngine.repository.remove(task.gid) }
+                            }
+                        },
+                    )
+                }
+            }
+        },
         overlays = {
             AddTaskDialog(
                 show = showAddDialog,
@@ -241,10 +328,13 @@ fun DownloadsScreen(
                     showAddDialog = false
                     prefill = null
                 },
-                onConfirm = { url ->
+                onConfirm = { links ->
                     showAddDialog = false
                     prefill = null
-                    addWithEngine(url) { RunnerEngine.repository.addUri(url) }
+                    addWithEngine(links.joinToString(" ")) {
+                        // One addUri per link: several URIs in one call are mirrors of one file.
+                        links.forEach { url -> RunnerEngine.repository.addUri(url) }
+                    }
                 },
                 prefill = prefill,
                 onFilePicked = { uri ->
@@ -303,6 +393,21 @@ fun DownloadsScreen(
                 },
                 isValid = DownloadFiles::isValidName,
             )
+            ConfirmDialog(
+                show = confirmClearFailed,
+                title = stringResource(R.string.downloads_clear_failed_title),
+                summary = stringResource(R.string.downloads_clear_failed_summary),
+                confirmText = stringResource(R.string.downloads_clear_failed_title),
+                onDismiss = { confirmClearFailed = false },
+                onConfirm = {
+                    confirmClearFailed = false
+                    val gids = snapshot.failed.map { it.gid }
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { RunnerEngine.repository.removeCompleted(gids) }
+                            .onFailure { Log.e(TAG, "could not clear the failed list", it) }
+                    }
+                },
+            )
         },
     ) {
         if (snapshot.running.isEmpty() && snapshot.failed.isEmpty()) {
@@ -355,7 +460,15 @@ fun DownloadsScreen(
             }
             if (snapshot.failed.isNotEmpty()) {
                 item(key = "failed_header") {
-                    PreferenceCategory(title = stringResource(R.string.downloads_section_failed))
+                    PreferenceCategory(
+                        title = stringResource(R.string.downloads_section_failed),
+                        endWidget = {
+                            TextButton(
+                                text = stringResource(R.string.downloads_clear_failed),
+                                onClick = { confirmClearFailed = true },
+                            )
+                        },
+                    )
                 }
                 items(snapshot.failed, key = { "failed-${it.gid}" }) { task ->
                     DownloadTaskCard(

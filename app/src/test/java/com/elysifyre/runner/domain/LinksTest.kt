@@ -40,4 +40,30 @@ class LinksTest {
     fun firstLinkKeepsTextWhenThereIsNoLink() {
         assertEquals("just some words", Links.firstLink("  just some words  "))
     }
+
+    @Test
+    fun parseAllTakesEveryLinkInOrderWithoutDuplicates() {
+        val text =
+            """
+            https://example.com/a.zip
+            not a link
+            magnet:?xt=urn:btih:abc
+            https://example.com/a.zip
+              https://example.com/b.zip
+            """.trimIndent()
+        assertEquals(
+            listOf(
+                "https://example.com/a.zip",
+                "magnet:?xt=urn:btih:abc",
+                "https://example.com/b.zip",
+            ),
+            Links.parseAll(text),
+        )
+    }
+
+    @Test
+    fun parseAllOnTextWithoutLinksIsEmpty() {
+        assertEquals(emptyList<String>(), Links.parseAll(""))
+        assertEquals(emptyList<String>(), Links.parseAll("no links here"))
+    }
 }

@@ -22,7 +22,8 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 
 /**
- * "Add download" dialog: one URL field, a confirm button and a file picker.
+ * "Add download" dialog: a URL field (one link per line, several at once work too), a confirm
+ * button and a file picker.
  *
  * An [OverlayDialog] must live inside a COUI `Scaffold` — the page's
  * `overlays = { … }` slot (see docs/PLAN.md §4 rule 1). It has no blur
@@ -37,7 +38,7 @@ import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 fun AddTaskDialog(
     show: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit,
+    onConfirm: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
     onFilePicked: (Uri) -> Unit = {},
     prefill: String? = null,
@@ -45,7 +46,8 @@ fun AddTaskDialog(
     var text by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     val trimmed = text.trim()
-    val valid = Links.isSupported(trimmed)
+    val links = Links.parseAll(trimmed)
+    val valid = links.isNotEmpty()
     // Any MIME type: a .torrent is reported as application/x-bittorrent by some file
     // managers and as octet-stream by others, so the content is checked when it is read.
     val filePicker =
@@ -70,7 +72,7 @@ fun AddTaskDialog(
                     ?.text
                     ?.trim()
                     .orEmpty()
-            if (Links.isSupported(clip)) text = clip
+            if (Links.parseAll(clip).isNotEmpty()) text = clip
         }
     }
 
@@ -89,7 +91,9 @@ fun AddTaskDialog(
             modifier = Modifier.fillMaxWidth(),
             label = stringResource(R.string.add_label),
             useLabelAsPlaceholder = true,
-            singleLine = true,
+            singleLine = false,
+            minLines = 1,
+            maxLines = 5,
             isError = trimmed.isNotEmpty() && !valid,
         )
         TextButton(
@@ -111,7 +115,7 @@ fun AddTaskDialog(
                     enabled = valid,
                     recommended = true,
                     onClick = {
-                        onConfirm(trimmed)
+                        onConfirm(links)
                         text = ""
                     },
                 ),

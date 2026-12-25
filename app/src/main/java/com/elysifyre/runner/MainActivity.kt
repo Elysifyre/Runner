@@ -21,15 +21,15 @@ class MainActivity : ComponentActivity() {
     /** A link another app shared into Runner; cleared once the add dialog has taken it. */
     private val sharedUrl = mutableStateOf<String?>(null)
 
-    /** A .torrent / Metalink file another app shared or opened with Runner; cleared once queued. */
-    private val sharedFile = mutableStateOf<Uri?>(null)
+    /** .torrent / Metalink files another app shared or opened with Runner; cleared once queued. */
+    private val sharedFiles = mutableStateOf<List<Uri>>(emptyList())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         RunnerEngine.init(applicationContext)
         sharedUrl.value = sharedText(intent)
-        sharedFile.value = sharedStream(intent)
+        sharedFiles.value = sharedStreams(intent)
         setContent {
             var blurEnabled by rememberSaveable { mutableStateOf(true) }
             RunnerTheme(blurEnabled = blurEnabled) {
@@ -39,8 +39,8 @@ class MainActivity : ComponentActivity() {
                     onBlurEnabledChange = { blurEnabled = it },
                     sharedUrl = sharedUrl.value,
                     onSharedUrlHandled = { sharedUrl.value = null },
-                    sharedFile = sharedFile.value,
-                    onSharedFileHandled = { sharedFile.value = null },
+                    sharedFiles = sharedFiles.value,
+                    onSharedFilesHandled = { sharedFiles.value = emptyList() },
                 )
             }
         }
@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         sharedText(intent)?.let { sharedUrl.value = it }
-        sharedStream(intent)?.let { sharedFile.value = it }
+        sharedStreams(intent).takeIf { it.isNotEmpty() }?.let { sharedFiles.value = it }
     }
 
     /** The link out of a "Share → Runner" intent, if this intent is one. */
@@ -63,13 +63,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The file out of a "Share → Runner" or "Open with Runner" intent, if this intent is one.
-     * Only the two types the manifest claims get here; a link share carries no stream.
+     * The files out of a "Share → Runner" / "Share several → Runner" / "Open with Runner"
+     * intent, if this intent is one. Only the types the manifest claims get here; a link share
+     * carries no stream.
      */
-    private fun sharedStream(intent: Intent?): Uri? =
+    private fun sharedStreams(intent: Intent?): List<Uri> =
         when (intent?.action) {
-            Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            Intent.ACTION_VIEW -> intent.data
-            else -> null
+            Intent.ACTION_SEND ->
+                listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            else -> emptyList()
         }
 }

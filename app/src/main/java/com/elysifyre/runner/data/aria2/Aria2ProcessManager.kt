@@ -38,6 +38,36 @@ class Aria2ProcessManager(
         get() = settings.maxConcurrentDownloads
         set(value) = settings.setMaxConcurrentDownloads(value)
 
+    /** `all-proxy` URL; empty connects directly. Takes effect when the engine (re)starts. */
+    var proxy: String
+        get() = settings.proxy
+        set(value) = settings.setProxy(value)
+
+    /** `user-agent`; empty keeps aria2's own. */
+    var userAgent: String
+        get() = settings.userAgent
+        set(value) = settings.setUserAgent(value)
+
+    /** `referer` header; empty sends none. */
+    var referer: String
+        get() = settings.referer
+        set(value) = settings.setReferer(value)
+
+    /** Value of the `Cookie:` header; empty sends none. */
+    var cookie: String
+        get() = settings.cookie
+        set(value) = settings.setCookie(value)
+
+    /** `seed-time` in minutes; 0 ends seeding as soon as a torrent's data is complete. */
+    var seedTimeMinutes: Int
+        get() = settings.seedTimeMinutes
+        set(value) = settings.setSeedTimeMinutes(value)
+
+    /** `bt-tracker`: comma separated tracker URLs; empty keeps aria2's defaults. */
+    var trackers: String
+        get() = settings.trackers
+        set(value) = settings.setTrackers(value)
+
     /** Directory aria2 writes into — app-private external storage, a real path. */
     val downloadDir: String
         get() {
@@ -100,6 +130,12 @@ class Aria2ProcessManager(
                 caCertificate = caCert?.absolutePath,
                 maxConcurrentDownloads = settings.maxConcurrentDownloads,
                 maxDownloadLimitKb = settings.maxDownloadLimitKb,
+                proxy = settings.proxy,
+                userAgent = settings.userAgent,
+                referer = settings.referer,
+                cookie = settings.cookie,
+                seedTimeMinutes = settings.seedTimeMinutes,
+                trackers = settings.trackers,
             )
         conf.writeText(options.toConfText())
 

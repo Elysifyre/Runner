@@ -56,6 +56,35 @@ class Aria2OptionsTest {
     }
 
     @Test
+    fun networkAndTorrentOptionsOnlyWhenSet() {
+        val plain = options().toConfLines()
+        assertFalse(plain.any { it.startsWith("all-proxy=") })
+        assertFalse(plain.any { it.startsWith("user-agent=") })
+        assertFalse(plain.any { it.startsWith("referer=") })
+        assertFalse(plain.any { it.startsWith("header=") })
+        assertFalse(plain.any { it.startsWith("bt-tracker=") })
+
+        val configured =
+            options()
+                .copy(
+                    proxy = "socks5://127.0.0.1:1080",
+                    userAgent = "Runner/0.7",
+                    referer = "https://example.com/",
+                    cookie = "a=b; c=d",
+                    seedTimeMinutes = 30,
+                    trackers = "udp://tracker.example:80/announce,udp://tracker2.example:80/announce",
+                ).toConfLines()
+        assertTrue(configured.contains("all-proxy=socks5://127.0.0.1:1080"))
+        assertTrue(configured.contains("user-agent=Runner/0.7"))
+        assertTrue(configured.contains("referer=https://example.com/"))
+        assertTrue(configured.contains("header=Cookie: a=b; c=d"))
+        assertTrue(configured.contains("seed-time=30"))
+        assertTrue(
+            configured.contains("bt-tracker=udp://tracker.example:80/announce,udp://tracker2.example:80/announce"),
+        )
+    }
+
+    @Test
     fun confTextEndsWithNewline() {
         assertTrue(options().toConfText().endsWith("\n"))
         assertEquals(options().toConfLines().size, options().toConfText().lines().count { it.isNotEmpty() })

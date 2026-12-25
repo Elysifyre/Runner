@@ -59,4 +59,18 @@ object RunnerEngine {
         processManager.maxConcurrentDownloads = maxConcurrent
         if (processManager.isRunning()) repository.applyLimits(speedLimitKb, maxConcurrent)
     }
+
+    /**
+     * Restarts a running engine so the proxy / header / BitTorrent settings written into
+     * `aria2.conf` take effect.
+     *
+     * aria2 saves its session on SIGTERM and reads it back through `--input-file`, so unfinished
+     * downloads resume instead of starting over. Blocking: call it off the main thread.
+     */
+    fun restartEngine() {
+        val manager = processManager
+        if (!manager.isRunning()) return
+        manager.stop()
+        manager.start()
+    }
 }
