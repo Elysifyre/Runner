@@ -12,6 +12,8 @@ composeMultiplatform = "1.11.1"
 coui = "2.3.0"
 ktlintGradle = "15.0.1"
 paparazzi = "2.0.0-alpha06"
+okhttp = "5.5.1"
+jsoup = "1.24.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -21,6 +23,8 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 
 # COUI — ColorOS 17 (COUI 17) design component kit for Compose Multiplatform.
 # Android-only project: use the "-android" artifacts published on Maven Central.

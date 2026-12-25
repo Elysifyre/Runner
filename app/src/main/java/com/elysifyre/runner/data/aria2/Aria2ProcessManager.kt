@@ -18,7 +18,9 @@ class Aria2ProcessManager(
 ) {
     private val appContext = context.applicationContext
     private val binary = Aria2BinaryProvider(appContext)
-    private val settings = Aria2Settings(appContext)
+
+    /** Persisted aria2 settings; the settings page reads and writes them through this. */
+    val settings: Aria2Settings = Aria2Settings(appContext)
 
     private var process: Process? = null
 
@@ -121,21 +123,10 @@ class Aria2ProcessManager(
         if (!session.exists()) session.createNewFile()
         val caCert = copyCaBundle()
         val options =
-            Aria2Options(
+            settings.options(
                 dir = dir.path,
-                rpcPort = settings.rpcPort,
-                rpcSecret = settings.rpcSecret,
                 sessionFile = settings.sessionFile(appContext.filesDir.path),
-                inputFile = settings.sessionFile(appContext.filesDir.path),
                 caCertificate = caCert?.absolutePath,
-                maxConcurrentDownloads = settings.maxConcurrentDownloads,
-                maxDownloadLimitKb = settings.maxDownloadLimitKb,
-                proxy = settings.proxy,
-                userAgent = settings.userAgent,
-                referer = settings.referer,
-                cookie = settings.cookie,
-                seedTimeMinutes = settings.seedTimeMinutes,
-                trackers = settings.trackers,
             )
         conf.writeText(options.toConfText())
 

@@ -85,6 +85,87 @@ class Aria2OptionsTest {
     }
 
     @Test
+    fun connectionAndRetryOptionsAreWritten() {
+        val lines = options().toConfLines()
+        assertTrue(lines.contains("max-connection-per-server=1"))
+        assertTrue(lines.contains("max-tries=5"))
+        assertTrue(lines.contains("retry-wait=0"))
+        assertTrue(lines.contains("connect-timeout=60"))
+        assertTrue(lines.contains("timeout=60"))
+        assertTrue(lines.contains("check-certificate=true"))
+        assertTrue(lines.contains("disable-ipv6=false"))
+        assertTrue(lines.contains("conditional-get=false"))
+        assertTrue(lines.contains("remote-time=false"))
+        assertTrue(lines.contains("http-accept-gzip=false"))
+    }
+
+    @Test
+    fun uploadLimitAndLowestSpeedOnlyWhenPositive() {
+        val plain = options().toConfLines()
+        assertFalse(plain.any { it.startsWith("max-overall-upload-limit") })
+        assertFalse(plain.any { it.startsWith("lowest-speed-limit") })
+
+        val tuned = options().copy(maxUploadLimitKb = 256, lowestSpeedLimitKb = 10).toConfLines()
+        assertTrue(tuned.contains("max-overall-upload-limit=256K"))
+        assertTrue(tuned.contains("lowest-speed-limit=10K"))
+    }
+
+    @Test
+    fun perSchemeProxiesHeadersAndAuthOnlyWhenSet() {
+        val plain = options().toConfLines()
+        assertFalse(plain.any { it.startsWith("no-proxy=") })
+        assertFalse(plain.any { it.startsWith("http-proxy=") })
+        assertFalse(plain.any { it.startsWith("http-user=") })
+        assertFalse(plain.any { it.startsWith("ftp-passwd=") })
+
+        val configured =
+            options()
+                .copy(
+                    noProxy = "localhost,127.0.0.1",
+                    httpProxy = "http://127.0.0.1:8080",
+                    httpsProxy = "http://127.0.0.1:8443",
+                    ftpProxy = "http://127.0.0.1:2121",
+                    headers = listOf("X-Token: abc", " ", "Accept-Language: zh"),
+                    httpUser = "alice",
+                    httpPassword = "s3cret",
+                    ftpUser = "bob",
+                    ftpPassword = "hunter2",
+                ).toConfLines()
+        assertTrue(configured.contains("no-proxy=localhost,127.0.0.1"))
+        assertTrue(configured.contains("http-proxy=http://127.0.0.1:8080"))
+        assertTrue(configured.contains("https-proxy=http://127.0.0.1:8443"))
+        assertTrue(configured.contains("ftp-proxy=http://127.0.0.1:2121"))
+        assertTrue(configured.contains("header=X-Token: abc"))
+        assertTrue(configured.contains("header=Accept-Language: zh"))
+        assertEquals(2, configured.count { it.startsWith("header=") })
+        assertTrue(configured.contains("http-user=alice"))
+        assertTrue(configured.contains("http-passwd=s3cret"))
+        assertTrue(configured.contains("ftp-user=bob"))
+        assertTrue(configured.contains("ftp-passwd=hunter2"))
+    }
+
+    @Test
+    fun torrentOptionsAreWritten() {
+        val lines = options().toConfLines()
+        assertTrue(lines.contains("seed-ratio=1.0"))
+        assertTrue(lines.contains("bt-max-peers=55"))
+        assertTrue(lines.contains("listen-port=6881"))
+        assertTrue(lines.contains("bt-remove-unselected-file=false"))
+
+        val tuned = options().copy(seedRatio = 2.5, btMaxPeers = 20, btListenPort = 0, btRemoveUnselectedFile = true)
+        assertTrue(tuned.toConfLines().contains("seed-ratio=2.5"))
+        assertTrue(tuned.toConfLines().contains("bt-max-peers=20"))
+        assertTrue(tuned.toConfLines().contains("listen-port=0"))
+        assertTrue(tuned.toConfLines().contains("bt-remove-unselected-file=true"))
+    }
+
+    @Test
+    fun rpcCanBeOpenedToTheLanWhenAsked() {
+        assertTrue(options().toConfLines().contains("rpc-listen-all=false"))
+        assertTrue(options().copy(rpcListenAll = true).toConfLines().contains("rpc-listen-all=true"))
+    }
+
+    @Test
     fun confTextEndsWithNewline() {
         assertTrue(options().toConfText().endsWith("\n"))
         assertEquals(options().toConfLines().size, options().toConfText().lines().count { it.isNotEmpty() })

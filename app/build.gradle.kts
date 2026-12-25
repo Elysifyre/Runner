@@ -86,6 +86,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.okhttp)
+    implementation(libs.jsoup)
 
     // COUI — ColorOS 17 component kit (Compose Multiplatform 1.11.1)
     implementation(libs.coui.ui.android)
