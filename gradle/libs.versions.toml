@@ -11,6 +11,7 @@ kotlin = "2.4.10"
 composeMultiplatform = "1.11.1"
 coui = "2.3.0"
 ktlintGradle = "15.0.1"
+paparazzi = "2.0.0-alpha06"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -37,5 +38,6 @@ kotlin-compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "co
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlin-ksp = { id = "com.google.devtools.ksp", version = "2.4.10-2.0.0" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
+paparazzi = { id = "app.cash.paparazzi", version.ref = "paparazzi" }
 
 

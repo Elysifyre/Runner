@@ -49,7 +49,23 @@
   Cookie**, **seeding time / trackers** (BitTorrent), battery-optimisation exemption, real
   engine version, licences
 
-Nothing on the roadmap right now — suggestions and bug reports are welcome in the issue tracker.
+## Roadmap
+
+- **v0.8 — engine & task management**: WebSocket events from aria2, per-task options (proxy, headers,
+  auth, checksum, connections), free download folder (`MANAGE_EXTERNAL_STORAGE`), queue and
+  scheduling, tags, multi-select, sorting, grouping, full-screen task details, stats and history,
+  BitTorrent options, import/export, link probe, LAN RPC and the Runner Connect local API
+- **v0.9 — interface polish**: design tokens, task card 2.0, motion, self-drawn icons /
+  illustrations / app icon, theme (light / dark / system + dynamic colour), wide-screen two-pane,
+  notification overhaul, accessibility, Paparazzi snapshots
+- **v1.0 — automation & system integration**: scheduled and conditional downloads, time-window
+  speed limit, post-completion actions, home-screen widgets, Quick Settings tile, app shortcuts,
+  update check, crash log, diagnostics, release automation
+- **v1.1 — browser extension**: take over browser downloads and sniff media, then hand off to Runner
+  (Edge for Android, Firefox for Android)
+- **v1.2 — HLS**: m3u8 downloads (segments + AES-128, TS concat, no transcoding)
+
+Details and the per-item checklist live in [`docs/PLAN.md`](docs/PLAN.md) (stages 12–16).
 
 ## Build
 
@@ -71,6 +87,7 @@ adb -s 4165d652 install -r app/build/outputs/apk/debug/app-debug.apk
 | File | Contents |
 | --- | --- |
 | [`docs/PLAN.md`](docs/PLAN.md) | Construction checklist, Phase 0 verified facts, design constraints, milestones |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Design spec for v0.9: tokens, task card 2.0, detail page, motion, icons, theme |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Layers, process model, state source of truth, failure modes |
 | [`docs/OPEN-SOURCE.md`](docs/OPEN-SOURCE.md) | Licensing strategy and third-party licences |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | Versioning, signing, release steps, CI |

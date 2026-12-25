@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.compose.multiplatform)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.paparazzi)
 }
 
 ktlint {

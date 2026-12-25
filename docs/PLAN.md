@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.7（已发布）
-> 状态: 阶段 11（v0.7：搜索筛选 + 批量操作 + 网络/BT 设置 + octet-stream 分享）已完成并在真机验证
+> 版本: v0.8（开发中，阶段 12）
+> 状态: v0.7 已发布；阶段 12（v0.8「专业底座」）开工，后续 13（v0.9）/ 14（v1.0）/ 15（v1.1）/ 16（v1.2）已定稿
 > 最后更新: 2026-12-25
 
 ---
@@ -317,6 +317,122 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - 真机：install Success → 启动 → `topResumedActivity = MainActivity`，无 FATAL
 - 提交：`1d1e9ec`（待办修复）、`138c479`（LICENSE/NOTICE/CI/RELEASE/签名）、
   `6179242`（磁力链+剪贴板）、`a116504`（MediaStore 导出）、`968e59f`（单测）
+
+---
+
+### 阶段 12（v0.8「专业底座」）— 引擎能力 + 任务管理（依据 §9 第 1–56 条）
+
+**12.1 依赖**
+- [ ] `okhttp`（WebSocket / HEAD 探测 / 网页探测 / 更新检查）加入 `libs.versions.toml` 与 `app/build.gradle.kts`
+- [ ] `jsoup`（网页链接探测解析）
+
+**12.2 引擎 / 网络全局选项**
+- [ ] `Aria2Options` 增：`split`、`max-connection-per-server`、`min-split-size`、`max-tries`、`retry-wait`、
+      `connect-timeout`、`timeout`、`lowest-speed-limit`、`disable-ipv6`、`conditional-get`、`remote-time`、
+      `http-accept-gzip`、`check-certificate`、`max-upload-limit`、`no-proxy`、`http-proxy/https-proxy/ftp-proxy`
+- [ ] `Aria2Settings` 增对应持久化键 + 校验（单测）
+- [ ] 设置页「下载」「网络与 RPC」补齐这些开关 / 输入框；`check-certificate=false` 显示红字警告
+
+**12.3 每任务选项**
+- [ ] `AddTaskDialog` 高级区（折叠）：代理、UA、Referer、Cookie、请求头（多行）、认证、校验和（sha256/md5）、
+      保存文件名、连接数、保存目录
+- [ ] `DownloadRepository.add` 支持每任务 options 映射；`DownloadTask` 暴露 `checksum`/`connections`
+- [ ] 下载前 HEAD 探测（OkHttp）：文件名 / 大小 / 是否支持断点，显示在添加对话框
+- [ ] 同名文件策略：自动重命名 / 覆盖 / 跳过 / 询问（默认自动重命名）
+
+**12.4 WebSocket 事件（§9.8 R1 结论）**
+- [ ] `Aria2EventSocket`：OkHttp WebSocket 连 `ws://127.0.0.1:<port>/jsonrpc`，解析 `aria2.onDownload*` 通知
+- [ ] 忽略无 `method` 的消息（aria2 对 Ping 回 `-32600`）；`pingInterval = 0`
+- [ ] 断线退避重连；每次连上后全量对账（`tellActive/tellWaiting/tellStopped`）
+- [ ] 轮询兜底降频到 10–15 s
+
+**12.5 自由下载目录（§9.8 R3 结论）**
+- [ ] 权限引导：检测 `Environment.isExternalStorageManager()`，跳
+      `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`；无权限回退 app 专属目录并提示
+- [ ] 设置「下载目录」：预设（Download / DCIM / Movies）+ 自定义路径浏览（真实目录，不提供 SAF）
+- [ ] aria2 `--dir` 跟随；改动重启引擎
+
+**12.6 队列与任务调度**
+- [ ] 队列策略：并发数（已有）+「完成后自动开始下一个」
+- [ ] 失败自动重试（App 层 3 次、指数退避，仅网络类错误）
+- [ ] 按错误「换招重试」：少连接数重试 / 换镜像重试 / 稍后重试
+- [ ] 重复检测：同 URL / 同磁力 infoHash → 提示并跳转
+- [ ] 置顶（`changePosition`）
+- [ ] 标签 / 自定义分组（gid→tag 映射存 `filesDir/runner-state.json`，随任务清理）
+
+**12.7 任务管理 UI**
+- [ ] 多选模式（长按进入）+ 批量：暂停 / 继续 / 删除 / 限速 / 标签
+- [ ] 排序（添加时间 / 名称 / 大小 / 状态）+ 筛选 chip 行
+- [ ] 按状态分组头 + 计数
+- [ ] 全屏任务详情页（替换 `TaskDetailDialog`）
+- [ ] 统计：累计上下行、今日流量、60 s sparkline（Canvas）
+- [ ] 历史：完成/失败记录上限 200，自动清最旧 + 清空
+
+**12.8 其它**
+- [ ] 剪贴板按钮（去掉 `AddTaskDialog` 自动预填，改显式「用剪贴板链接」）
+- [ ] BT 进阶：`bt-max-peers`、BT 监听端口、`seed-ratio`、`bt-remove-unselected-file`、
+      磁力先取元数据再选文件（`select-file`）
+- [ ] 导入/导出：aria2 输入文件、txt 链接列表
+- [ ] 网页链接探测（JSoup）：抓页面链接 → 勾选批量加入
+- [ ] 局域网 RPC：`rpc-listen-all` 开关 + 端口/密钥（默认关，单独勾选）
+- [ ] Runner Connect 骨架：`GET /api/v1/ping`、`POST /api/v1/tasks`、`GET /api/v1/state`、`POST /api/v1/remote`；
+      仅接受扩展 Origin + Bearer token + 仅 `127.0.0.1`；设置页「浏览器插件」连接码
+- [ ] `runner://add` deep link（§9.4 L8）
+- [ ] 版本 `0.8.0`（versionCode 8）+ release notes + tag/Release + 真机文本验证
+
+**验收**：新增单测（options 映射、排序/筛选、重复检测、标签存储、Connect 鉴权）全绿；真机验证 WebSocket 事件、
+自由目录写入、多选/详情/统计、Connect ping/tasks（adb forward + 文本 dump）。
+
+---
+
+### 阶段 13（v0.9「界面精修」）— 依据 `docs/DESIGN.md` v1（D1–D9 已拍板）
+
+- [ ] `ui/theme/RunnerTokens.kt`：`Spacing` / `Radius` / `Motion`；全仓库审计掉散落魔法数
+- [ ] 任务卡片 2.0（§5.1）：44dp 类型容器 + 标题 + 元信息行 + 4dp 进度条 + `⋯` + 主操作；5 态字段表；tnum 数字
+- [ ] 列表：筛选 chip 行、排序入口、按状态分组头、多选、左滑（`SwipeActionItem`）、下拉刷新、`animateItem()`
+- [ ] 全屏详情页：概览环 / 信息卡（可复制）/ 速度卡（60 s sparkline）/ 动作卡；共享元素过渡
+- [ ] 统计卡 + 设置页「外观」：颜色模式 6 项（含 Monet*）、深色风格、列表密度、动效开关
+- [ ] 自绘资源：文件类型图标 8 类（语义色）、通知小图标 `ic_stat_download`、空态插图 4 处、新应用图标（方向 A + monochrome）
+- [ ] 通知统一：4 渠道、汇总 + 每任务、完成通知点击打开、分组
+- [ ] 宽屏 ≥600dp：`ListDetailLayout` 双栏、设置限宽 640dp
+- [ ] 无障碍：contentDescription 全覆盖、触控 ≥48dp、动态字体不截断关键信息
+- [ ] Paparazzi 快照集：卡片 5 态 × 明暗、详情页、设置页、空态、双栏
+- [ ] 版本 `0.9.0`（versionCode 9）+ release notes + tag/Release + 真机文本验证
+
+### 阶段 14（v1.0「自动化与系统集成」）
+
+- [ ] 定时任务：全局计划开始（时间 + 仅 Wi-Fi / 仅充电）+ 每任务「计划开始时间」（WorkManager + AlarmManager）
+- [ ] 时间段限速：定时切换全局限速（`changeGlobalOption`）
+- [ ] 完成后动作：自动导出到 `<Download>/Runner/<类型>/`（真实路径 + 媒体扫描）、打开、分享、震动、安装 APK
+- [ ] Widget：4×1（总速度 + 进度 + 暂停/继续）+ 2×2（速度环 + 计数）
+- [ ] 快捷设置磁贴：全部暂停 / 继续
+- [ ] 长按图标快捷方式：新建任务 / 暂停全部 / 继续全部
+- [ ] 检查更新（GitHub Releases API，每天最多一次，可关）：只提示 + 打开 release 页；更新日志页
+- [ ] 崩溃日志：本地落盘 + 手动导出/分享；`PRIVACY.md` + 关于页隐私说明
+- [ ] 诊断页：`getGlobalOption` 只读 + aria2.conf + 最近 aria2 输出 + RPC 错误
+- [ ] 设置内搜索（COUI 规则 8）
+- [ ] 发布自动化：tag 触发 Actions 出签名 release APK（keystore 走 GitHub Secrets）
+- [ ] CI 加固：`build-aria2` 下载 `--retry` + `gzip -t` + 校验和
+- [ ] 版本 `1.0.0`（versionCode 10）+ release notes + tag/Release + 真机文本验证
+
+### 阶段 15（v1.1「浏览器插件」）— 依据 §9.6
+
+- [ ] Connect 完善：`state` / `remote`、令牌轮换、连接码二维码/文本；`docs/EXTENSION.md`
+- [ ] 扩展 v1（MV3 for Edge/Chromium + MV2 for Firefox，一份代码）：接管下载（默认接管全部 / 询问 / 仅某类 / 站点黑名单）、
+      直链嗅探（视频/音频/播放列表/压缩包/APK/PDF + 图片分组 ≥200 KB）、popup 列表、角标、去重、忽略分片
+- [ ] m3u8/mpd 只标注「需要合并（v1.2）」；`blob:`/`data:` 明确提示
+- [ ] Runner 不可达不 cancel；deep link 拉起 Runner 再重试
+- [ ] CI 打 Firefox / Chromium 两个 zip 挂 release；Edge Add-ons + AMO 提交（N10）
+- [ ] 版本 `1.1.0`（versionCode 11）+ release notes + 真机 Edge 文本验证
+
+### 阶段 16（v1.2「HLS 媒体下载」）
+
+- [ ] m3u8 解析：master → 选码率（或默认最高）→ 媒体列表；直播（无 `ENDLIST`）不支持并提示
+- [ ] 分段并发下载（OkHttp，带 Referer/Cookie/UA、重试、并发数）+ `EXT-X-KEY` AES-128 解密
+- [ ] TS 顺序拼接产出 `.ts`（不转码）；fMP4（`EXT-X-MAP`）init + 片段拼接
+- [ ] 扩展：m3u8/mpd 可发送给 Runner（走同一任务体系 / 独立进度模型）
+- [ ] DRM/Widevine 不支持并提示
+- [ ] 版本 `1.2.0`（versionCode 12）+ release notes + tag/Release + 真机验证
 
 ---
 
@@ -873,4 +989,196 @@ notification / RPC / logcat）**
   - aria2c 必须包含 **arm64-v8a**；
   - 真机 API 34 ≥ minSdk 33，可正常安装；
   - 构建/安装验证命令一律带 `-s 4165d652`。
+
+---
+
+## 9. v0.8–v1.2 规划（已定稿，2026-12-25）
+
+> 状态：**已定稿**——四轮拍板（§9.1–§9.5，编号 1–56）+ D1–D9（`docs/DESIGN.md` §9）+ spike 结果（§9.8）。
+> 正式施工清单见 §3「阶段 12–16」；本节保留决策记录与讨论稿备查。
+
+### 9.1 已拍板（第一轮，2026-12-25）
+
+| # | 决策点 | 结论 |
+| --- | --- | --- |
+| 1 | 版本节奏 | 合并成 **3 个版本**（内容边界见 §9.2，待确认） |
+| 2 | 自定义下载目录 | **A：申请 `MANAGE_EXTERNAL_STORAGE`**，换自由目录（aria2 直接写真实路径） |
+| 3 | 局域网 RPC | 提供「允许局域网访问 RPC」（自定义端口 + 密钥，**默认关**） |
+| 4 | UI 重做范围 | v0.9 按第一轮 8 条全做（卡片 2.0 / 动效 / token 审计 / 自绘图标与插图 / 主题 / 宽屏 / 密度 / 通知统一） |
+| 5 | 新依赖 | 不排斥，只要对功能与 UI 有利 |
+| 6 | 引擎事件 | **直接上 WebSocket**（`aria2.onDownload*` 通知），轮询做兜底 |
+| 7 | 剪贴板 | **不再自动预填/自动检测**：提供显式按钮让用户主动使用剪贴板链接（`AddTaskDialog` 现在的自动剪贴板预填要改成按钮） |
+| 8 | 仅 Wi-Fi 下载 | 默认**关** |
+| 9 | 检查更新 / 崩溃日志 | **做** |
+
+### 9.2 版本划分（提案，已按第 10 条拍板）
+
+- **v0.8「专业底座」**：引擎能力 + 任务管理 —— 连接/分段/重试/超时/校验/认证/请求头/HTTP 选项、WebSocket 事件、
+  每任务选项、自由下载目录（A 方案）、队列与调度、剪贴板按钮、局域网 RPC、重复检测、BT 进阶、任务导入导出、
+  多选 / 排序 / 过滤 / 分组 / 全屏详情 / 统计
+- **v0.9「界面精修」**：设计 token 审计、卡片 2.0、动效、自绘资源（应用图标 / 通知图标 / 空态插图 / 文件类型图标）、
+  主题（跟随 / 浅 / 深 + 动态取色）、宽屏双栏、列表密度、通知统一、无障碍
+- **v1.0「自动化与系统集成」**：定时与条件任务（仅 Wi-Fi / 仅充电）、时间段限速、完成后动作（自动导出、
+  按类型子目录、打开 / 分享 / 震动）、Widget、快捷设置磁贴、长按快捷方式、检查更新、崩溃日志、CI 加固、
+  发布自动化
+
+### 9.3 已拍板（第二轮，2026-12-25）
+
+| # | 决策点 | 结论 |
+| --- | --- | --- |
+| 10 | 三版边界 | **按 §9.2 提案**（v0.8 专业底座 / v0.9 界面精修 / v1.0 自动化与系统集成） |
+| 11 | HTTP 客户端 | **引入 OkHttp**（下载前探测、网页链接探测、更新检查、WebSocket 共用） |
+| 12 | 引擎事件 | 用 **OkHttp WebSocket** 连 aria2 的 JSON-RPC 通知，轮询降级兜底 |
+| 13 | 每任务选项 | **全做**（代理 / UA / Referer / Cookie / 请求头 / 认证 / 校验和 / 文件名 / 连接数） |
+| 14 | 探测功能 | **两个都做**：下载前 HEAD 探测、网页链接探测（并入 v0.8） |
+| 15 | 删除可撤销 | **不做** |
+| 16 | 标签 / 自定义分组 | **做**（gid→标签 映射存 App，随任务清理） |
+| 17 | F-Droid 影响 | **接受**：`MANAGE_EXTERNAL_STORAGE` 若导致 F-Droid 拒收，以 GitHub Releases 直发为主 |
+| 18 | Paparazzi 截图测试 | **引入** |
+| 19 | 发布自动化 | **做**：tag 触发 Actions 出签名 release APK，keystore 放 GitHub Secrets |
+| 20 | 小默认值 | 失败自动重试 3 次；完成后提示音开；触感开；同名文件策略默认「自动重命名」；更新检查最多每天一次、可关 |
+
+### 9.4 已拍板（第三轮，2026-12-25）——浏览器插件
+
+| # | 决策点 | 结论 |
+| --- | --- | --- |
+| 21 | 目标浏览器 | **Microsoft Edge for Android 作为主测试目标**（Chromium，官方已支持扩展、体验好）；Firefox for Android 同样做（MV2） |
+| 22 | L1 版本位置 | **Runner Connect 骨架进 v0.8**；**浏览器插件单开 v1.1** |
+| 23 | L2 m3u8/HLS | **(c)** v1.1 先只做直链嗅探；HLS 合并单独立项放 **v1.2** |
+| 24 | L3 blob:/MSE | **(a)** 不支持，插件里明确提示 |
+| 25 | L4 接管默认策略 | **默认「接管全部」**，可切「询问」/「仅某类」，另有站点黑名单；popup 可临时暂停接管 |
+| 26 | L5 嗅探范围 | 视频 / 音频 / 播放列表 / 压缩包 / APK / PDF **外加图片**（图片需阈值与分组，见 §9.6） |
+| 27 | L6 安全策略 | **只接受扩展 Origin**（`chrome-extension://` / `moz-extension://`）+ Bearer token + 仅 `127.0.0.1` |
+| 28 | L7 清单版本 | Chromium/Edge → **MV3**；Firefox → **MV2**（阶段 0 实测后再看能否 MV3） |
+| 29 | L8 未运行时 | 做 **deep link**（`runner://add?…`）把 Runner 拉起再重试 |
+| 30 | L9 真机 | 在 **Edge Android** 上测（可装扩展），Firefox 作为第二目标 |
+
+
+### 9.5 已拍板（第四轮，2026-12-25）——剩余取舍与预研
+
+| # | 决策点 | 结论 |
+| --- | --- | --- |
+| 31 | N1 Tracker 自动订阅 | **backlog**；v1.0 只做手动粘贴 + 一键应用 |
+| 32 | N2 按错误「换招重试」 | **v0.8**（与失败自动重试同处） |
+| 33 | N3 完成后安装 APK | **v1.0**（`REQUEST_INSTALL_PACKAGES` + FileProvider） |
+| 34 | N4 诊断页 | **v1.0**：`getGlobalOption` 只读 + aria2.conf + 最近 aria2 输出 + RPC 错误 |
+| 35 | N5 繁中 / 日文 | **backlog** |
+| 36 | N6 RSS 自动抓取 | **backlog** |
+| 37 | N7 网页链接探测解析 | **JSoup** |
+| 38 | N8 检查更新 | **只提示 + 打开 release 页**（应用内下载安装留后续） |
+| 39 | N9 崩溃日志 | **本地落盘 + 手动导出/分享**，不自动上传；About 页写隐私说明 |
+| 40 | N10 插件上架 | v1.1 **先发 zip + 文档**；Edge Add-ons / AMO 提交作为 v1.1 收尾 |
+| 41 | N11 自动导出/分类目录 | 直接写真实路径 `<Download>/Runner/<类型>/` + 媒体扫描，**不走 MediaStore** |
+| 42 | N12 应用图标 | 现为模板图标，**v0.9 重画**（自适应 + monochrome） |
+| 43 | N13 Widget | **4×1**（总速度 + 进度 + 暂停/继续）+ **2×2**（速度环 + 计数） |
+| 44 | N14 历史 | 完成/失败记录保留，**上限 200 条**，自动清最旧 + 手动清空 |
+| 45 | N15 定时语义 | **全局计划开始**（时间 + 仅 Wi-Fi/仅充电）+ 每任务「计划开始时间」 |
+| 46 | N16 持久化 | `SharedPreferences("runner")` + `filesDir/runner-state.json`（`kotlinx.serialization` 原子写），**不引 Room** |
+| 47 | N17 局域网 Connect | **可选、默认关**；局域网总开关下 aria2 RPC 与 Connect 各自勾选 |
+| 48 | N18 Google Play | **不上**（以 GitHub Releases 直发为主） |
+| 49 | R1 aria2 WS 通知 | **已验证**（§9.8）：`ws://127.0.0.1:<port>/jsonrpc` 推送 `onDownload*`；轮询降级 10–15 s |
+| 50 | R2 Paparazzi × COUI | 最小快照用例验证；不兼容则换 **Roborazzi**（Robolectric） |
+| 51 | R3 存储权限 | `MANAGE_EXTERNAL_STORAGE` 引导页；aria2 直写真实路径；**SAF tree URI 不给 aria2**，自定义目录只浏览真实目录 |
+| 52 | R4 Edge Android 扩展 | 阶段 0 实测（见 §9.6） |
+| 53 | R5 spike | **允许定稿前先做** |
+| 54 | R6 视觉资源 | **手写矢量**（VectorDrawable / Compose Canvas），需要位图处脚本导出 |
+| 55 | R7 文档 | 新增 `docs/DESIGN.md`、`docs/EXTENSION.md`、`PRIVACY.md` |
+| 56 | D1–D9 设计细节 | **全部按推荐**（`docs/DESIGN.md` §9 已改为「已拍板」） |
+
+### 9.6 浏览器插件（讨论稿，第三轮，2026-12-25）
+
+> 目标：安卓浏览器上的扩展接管下载 + 资源嗅探后交给 Runner。定稿前不写代码。
+
+**目标浏览器与前置验证**
+
+- 官方 Chrome for Android 不支持扩展 → **Microsoft Edge for Android**（Chromium，官方已支持扩展商店，
+  **主测试目标**）与 **Firefox for Android**（AMO，第二目标）；Chromium 分支（Lemur / Mises 类）顺带兼容。
+- 必须做「阶段 0 验证」再定实现细节：Edge Android 上 MV3 `downloads.onCreated/cancel`、
+  `webRequest.onResponseStarted`（只读读 Content-Type/Length）、`cookies.getAll`、action popup；
+  Firefox Android 上 MV2 同等 API 是否可用；两边对 `127.0.0.1` 的 fetch 与 PNA 预检表现。
+- 分发：Edge Add-ons 商店（免费账号，需审核）+ AMO（Firefox）；release 附件同时放两个 zip。
+  manifest 不需要固定扩展 ID（Connect 只校验 Origin 前缀）。
+
+**架构**
+
+- Runner 侧新增 **Runner Connect**：本地 HTTP 服务（默认 `127.0.0.1`，端口可配，Token 鉴权，
+  处理 CORS 与 Chrome Private Network Access 预检）。与 aria2 RPC 分开：aria2 RPC 仍留给
+  AriaNg（`rpc-listen-all` 默认关），Connect 给插件/未来桌面端用，协议是 Runner 自己的。
+  - `GET /api/v1/ping` → `{app, version, api}`
+  - `POST /api/v1/tasks` → `{items:[{url, referer?, userAgent?, cookie?, filename?, headers?}]}`
+    → 逐条 `addUri` + 每任务选项
+  - `GET /api/v1/state`（可选）→ 进行中数量 / 全局速度（插件角标）
+  - `POST /api/v1/remote`（可选）→ 全部暂停 / 全部继续
+- 插件侧：一份代码，WebExtension API 兼容层，CI 打 Firefox（AMO）与 Chromium（zip）两个包；
+  仓库 `tools/browser-extension/`，GPL-3.0；文档 `docs/EXTENSION.md`。
+
+**功能 A：接管浏览器下载**
+
+- `downloads.onCreated` → 按策略（接管全部 / 仅某类 / 站点黑名单）→ `cancel()` 原下载 →
+  带 Referer（页面 URL）/UA/Cookie 发到 Connect；**Runner 不可达则不 cancel**（交还浏览器）。
+- `blob:` / `data:` 下载无法用 URL 交接。
+
+**功能 B：资源嗅探**
+
+- 只读 `webRequest.onResponseStarted`：Content-Type（video/*、audio/*、mpegurl、dash+xml、
+  zip、apk、pdf、image/*）+ URL 后缀 + Content-Length 阈值；内容脚本补充 `<video>/<audio>/<source>`、
+  `<img>`/背景图 与 `performance.getEntriesByType('resource')`。
+- 图片单独分组（「图片」折叠区，默认阈值 ≥ 200 KB，可调；提供「本页图片全选」），避免淹没视频/音频。
+- popup 列表（类型/大小/来源/发送到 Runner），工具条角标显示数量；去重、忽略 m3u8 分片。
+- m3u8 / mpd：**v1.1 只嗅探并标注「需要合并（v1.2）」**，不发送给 Runner；HLS 合并在 v1.2 单独立项。
+
+### 9.7 待议 / 下一步
+
+- **设计规范**：`docs/DESIGN.md` v1（D1–D9 已拍板，2026-12-25）。
+- **spike**：R1 / R2 / R3 通过（§9.8）；R4 走 Edge Add-ons 隐藏提交，等审核后回填。
+- **定稿**：已完成——§3「阶段 12–16」+ README 路线图。
+- **已知待办**：CI 加固（`build-aria2` 下载 `--retry` + `gzip -t` + 校验和）已列 v1.0，但可提前顺手做。
+
+### 9.8 spike 结果
+
+**R1（2026-12-25，真机 4165d652，aria2 1.37.0）——通过**
+
+- 端点 `ws://127.0.0.1:<rpc_port>/jsonrpc`；**接收通知不需要 token**（广播给所有已连的 WS 客户端）。
+- 通知形状：`{"jsonrpc":"2.0","method":"aria2.onDownloadStart","params":[{"gid":"d71dab72a855fcec"}]}`。
+- 实测收到：`onDownloadStart`（`addUri` 后立即）、`onDownloadComplete`（8 MB @ 800K，约 11.8 s）、
+  `onDownloadPause`、`onDownloadStart`（`unpauseAll` 后）、`onDownloadError`。
+- **坑 1**：WS 连上之前发生的事件**不补发** → 每次（重）连后必须做一次全量
+  `tellActive / tellWaiting / tellStopped` 对账；轮询兜底保留（10–15 s）。
+- **坑 2**：客户端发 WS Ping 帧时 aria2 会回 `{"id":null,"jsonrpc":"2.0","error":{"code":-32600,"message":"Invalid Request."}}`
+  （约每 20 s，websockets 默认 ping 间隔）→ 客户端忽略没有 `method` 的消息，或 OkHttp `pingInterval` 设 0。
+- 坑 3（测试环境，不是 aria2 问题）：Python `http.server` 不支持 Range，断点续传会 `errorCode 8 Invalid range header`。
+- 复现脚本（临时，不入库）：`%TEMP%\r1spike\r1_ws.py` / `r1_query.py`。
+
+**R2（2026-12-25，JVM）——通过**
+
+- Paparazzi **2.0.0-alpha06** 与 AGP 9.5.3 / Kotlin 2.4.10 / CMP 1.11.1 / COUI 2.3.0 兼容。
+- `.\gradlew.bat :app:recordPaparazziDebug` 首次 2m02s；快照写到 `app/src/test/snapshots/images/`
+  （`DownloadTaskCardSnapshotTest_activeCard.png`，461×1000，63 种颜色 = 真实渲染的 COUI Card + 文字）。
+- 日志里只有无害警告（byte-buddy 的 `sun.misc.Unsafe`、layoutlib 17.0.3 的 restricted method）；blur 在 layoutlib 下
+  走 COUI 的 opaque 回退。
+- 落地：插件配置（`libs.versions.toml` `paparazzi` + `app.cash.paparazzi`）与种子测试
+  `DownloadTaskCardSnapshotTest` 保留，v0.9 扩成卡片 5 态 × 明暗 / 详情页 / 设置页 / 空态 / 双栏的快照集。
+
+**R3（2026-12-25，真机 4165d652）——通过**
+
+- `AndroidManifest.xml` 加 `MANAGE_EXTERNAL_STORAGE`（`tools:ignore="ScopedStorage"`），debug 构建安装。
+- **ColorOS 不允许 shell 直接 `appops set`**（`uid 2000 does not have MANAGE_APP_OPS_MODES`）→ 授权只能走系统页面：
+  `am start -a android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION -d package:com.elysifyre.runner`
+  → 「所有文件访问权限」页 → 开关「授予管理所有文件的权限」（无二次确认弹窗）。**这就是 App 内引导要做的跳转**。
+- 授权后 `appops get` 显示 `MANAGE_EXTERNAL_STORAGE: allow`；RPC `aria2.addUri` 带
+  `dir=/storage/emulated/0/Download` → `complete`，文件真实落在 `/sdcard/Download/r3-spike.bin`（8 388 608 B）。
+- 结论：A 方案（自由目录 + aria2 直写真实路径）可行；SAF tree URI 仍然不能给 aria2，设置页只浏览真实目录。
+
+**R4（2026-12-25，真机 4165d652，Edge Android 147.0.3912.87）——进行中：卡在安装入口**
+
+- Edge 包名 `com.microsoft.emmx`（不是 `edge`）；Edge Android 的「扩展」面板只有：搜索框、已安装列表（Gopeed / Mister Download Manager /
+  Aria2 整合 / Dark Reader / Bitwarden / Get cookies.txt …）、每项「更多选项」、商店推荐与「搜索更多扩展」。
+  **没有开发者模式 / 加载未打包扩展的入口**（上下列表滚到底确认过）。
+- 所以自研 MV3 扩展只能走商店（Edge Add-ons / AMO）或换一个支持加载未打包扩展的 Chromium 分支。
+- 已备物料：`%TEMP%\r4spike\extension`（MV3：`downloads.onCreated` + 可选 `cancel`、`webRequest.onResponseStarted`
+  读 Content-Type/Length、`cookies.getAll`、`fetch 127.0.0.1`、popup 文本日志），已推到 `/sdcard/r4spike`；
+  `%TEMP%\r4spike\r4_server.py`（CORS + `Access-Control-Allow-Private-Network: true` 的 ping 服务）。
+- **路线已定**：用户走 **Edge Add-ons（Partner Center）隐藏提交**。物料已备：`runner-connect-spike-0.0.1.zip`
+  （manifest 在根 + 图标）、`store-logo-300.png`、`store-screenshot-1280x800.png`、`EDGE_SUBMIT.md`（字段与步骤）。
+  审核通过后拿商店链接 → 手机 Edge 安装 → 跑 popup `run all` / 下载 / 嗅探 / cancel 验证 5 个问题，结果回填本节。
 
