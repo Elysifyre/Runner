@@ -92,6 +92,29 @@ class Aria2RpcClientTest {
     }
 
     @Test
+    fun addTorrentSendsTheBase64ThenAnEmptyUrisArray() {
+        // aria2.addTorrent([secret, ]torrent, [uris[, options]]) — the torrent goes as the
+        // base64 of the file content and the uris array has to be there (empty) so that an
+        // options object, when given, lands in the right position.
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.addTorrent",
+                params = {
+                    add("ZDM6YWJjZQ==")
+                    add(buildJsonArray {})
+                },
+                options = mapOf("dir" to "/tmp"),
+                secret = secret,
+            )
+        val p = params(body)
+        assertEquals("token:$secret", (p[0] as JsonPrimitive).content)
+        assertEquals("ZDM6YWJjZQ==", (p[1] as JsonPrimitive).content)
+        assertEquals(0, (p[2] as JsonArray).size)
+        assertEquals("/tmp", ((p[3] as JsonObject)["dir"] as JsonPrimitive).content)
+    }
+
+    @Test
     fun requestCarriesJsonRpcVersionAndId() {
         val body =
             Aria2RpcClient.buildRequest("42", "aria2.getVersion", null, emptyMap(), secret)

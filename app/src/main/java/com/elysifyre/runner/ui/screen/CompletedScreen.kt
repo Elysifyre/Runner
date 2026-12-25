@@ -6,27 +6,38 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.MediaStoreExporter
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.DownloadSnapshot
+import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.DownloadTaskCard
+import com.elysifyre.runner.ui.component.SaveAsDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.SnackbarHostState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
  * Completed page: stopped downloads whose status is Complete.
+ *
+ * "Save to Downloads" asks for the name first ([SaveAsDialog]), so a finished file can be
+ * renamed on its way into the public Downloads folder.
  */
 @Composable
 fun CompletedScreen(
@@ -36,12 +47,49 @@ fun CompletedScreen(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var saveAsTarget by remember { mutableStateOf<DownloadTask?>(null) }
+
+    /** Copies the finished task's URI and confirms it in the page snackbar. */
+    fun copyLink(task: DownloadTask) {
+        clipboard.setText(AnnotatedString(task.uri))
+        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.downloads_link_copied)) }
+    }
+
     CouiPage(
         title = stringResource(R.string.completed_title),
         modifier = modifier,
         bottomBar = bottomBar,
         snackbarHostState = snackbarHostState,
+        overlays = {
+            SaveAsDialog(
+                fileName = saveAsTarget?.name,
+                onDismiss = { saveAsTarget = null },
+                onConfirm = { name ->
+                    val task = saveAsTarget
+                    saveAsTarget = null
+                    if (task != null) {
+                        scope.launch {
+                            val file = File(task.dir, task.name)
+                            val saved =
+                                withContext(Dispatchers.IO) {
+                                    runCatching { MediaStoreExporter.export(context, file, name) }
+                                        .onFailure { Log.e(TAG, "export failed for ${task.name}", it) }
+                                        .getOrNull()
+                                }
+                            val message =
+                                if (saved != null) {
+                                    context.getString(R.string.completed_export_done, saved)
+                                } else {
+                                    context.getString(R.string.completed_export_failed)
+                                }
+                            snackbarHostState.showSnackbar(message)
+                        }
+                    }
+                },
+            )
+        },
     ) {
         if (snapshot.completed.isEmpty()) {
             item(key = "empty") {
@@ -59,28 +107,14 @@ fun CompletedScreen(
             items(snapshot.completed, key = { it.gid }) { task ->
                 DownloadTaskCard(
                     task = task,
+                    onCopyLink = { copyLink(task) },
                     onRemove = {
                         scope.launch(Dispatchers.IO) {
                             runCatching { RunnerEngine.repository.removeCompleted(task.gid) }
                                 .onFailure { Log.e(TAG, "remove completed failed for ${task.gid}", it) }
                         }
                     },
-                    onExport = {
-                        scope.launch(Dispatchers.IO) {
-                            val file = File(task.dir, task.name)
-                            val saved =
-                                runCatching { MediaStoreExporter.export(context, file) }
-                                    .onFailure { Log.e(TAG, "export failed for ${task.name}", it) }
-                                    .getOrNull()
-                            val message =
-                                if (saved != null) {
-                                    context.getString(R.string.completed_export_done, saved)
-                                } else {
-                                    context.getString(R.string.completed_export_failed)
-                                }
-                            snackbarHostState.showSnackbar(message)
-                        }
-                    },
+                    onExport = { saveAsTarget = task },
                 )
             }
         }

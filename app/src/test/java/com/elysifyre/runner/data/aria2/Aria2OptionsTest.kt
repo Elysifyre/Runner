@@ -49,6 +49,13 @@ class Aria2OptionsTest {
     }
 
     @Test
+    fun seedingStopsSoTorrentsReachComplete() {
+        // aria2 reports a seeding torrent as "active"; with seed-time=0 it stops seeding as
+        // soon as the data is complete, so the task reaches `complete` and shows up.
+        assertTrue(options().toConfLines().contains("seed-time=0"))
+    }
+
+    @Test
     fun confTextEndsWithNewline() {
         assertTrue(options().toConfText().endsWith("\n"))
         assertEquals(options().toConfLines().size, options().toConfText().lines().count { it.isNotEmpty() })

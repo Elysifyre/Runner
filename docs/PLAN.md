@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.2 (决策已确认，进入施工)
-> 状态: 已审核通过 · 阶段 1 进行中
+> 版本: v0.2（已发布）
+> 状态: 阶段 6（v0.2 待办）已完成并在真机验证
 > 最后更新: 2026-12-25
 
 ---
@@ -325,12 +325,16 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 3 | 设置页「下载目录」「开源许可」「引擎」点击无反应 | ✅ 已修（`1d1e9ec`）：点击弹出 `OverlayDialog` 显示路径 / 许可文本 / 引擎版本（静态 `aria2 1.37.0`；用 `aria2.getVersion` 的版本号留到有二进制后） |
 | 4 | 已完成页 `onPause/onResume` 传空函数 | ✅ 已修（`1d1e9ec`）：`DownloadTaskCard` 的 `onPause`/`onResume`/`onExport` 改为可空，按回调与状态决定显示哪些按钮 |
 | 5 | `START_STICKY` 与「用户主动停止」区分 | ✅ 已修（`1d1e9ec`）：`START_NOT_STICKY`；`onDestroy` 停 aria2；`ACTION_STOP` 停服务+引擎；`ACTION_START`/无 action 时启动 aria2 |
-| 6 | 错误任务没有「重试」 | ⏳ v0.2：`error` 态重试用 `addUri` 重新入队 |
-| 7 | `.torrent` 文件 / Metalink / 文件重命名 / 复制链接 | ⏳ v0.2 |
-| 8 | 设置页「引擎」版本号是静态字符串（未查 `aria2.getVersion`） | ⏳ 有 aria2c 二进制后接 RPC |
+| 6 | 错误任务没有「重试」 | ✅ 已修（v0.2）：`DownloadRepository.retry(task)` = 先 `removeDownloadResult` 丢掉旧的 `error` 记录，再 `addUri` 原始 URI；失败任务现在显示在下载页「失败」分组（`PreferenceCategory`）里，带错误信息 + 重试 / 复制链接 / 删除按钮 |
+| 7 | `.torrent` 文件 / Metalink / 文件重命名 / 复制链接 | 大部分已修（v0.2）：`.torrent`（`aria2.addTorrent` + SAF 选择器，`TorrentFiles` 读字节 → base64，校验 bencode 头 `d`）、复制链接（Downloads/Completed 卡片）、改名（「保存到下载目录」弹 `SaveAsDialog` 可改导出文件名，`MediaStoreExporter.export(context, file, name)`）；**未做**：Metalink（`follow-metalink=false`）、应用内目录文件改名（aria2 按路径跟踪任务，改名会让已完成记录失效，见 §3.4） |
+| 8 | 设置页「引擎」版本号是静态字符串（未查 `aria2.getVersion`） | ✅ 已修（v0.2）：`DownloadRepository.engineVersion()` 走 `aria2.getVersion`，`SettingsScreen` 用 `produceState` 每 2s 重试直到引擎起来，拿不到时回退静态文案 |
 | 9 | 已完成页点「删除」闪退 | ✅ 已修（`9c8da83`）：`aria2.remove` 对 `complete` 任务报 HTTP 400 `Active Download not found for GID#…`，且 `scope.launch` 里没 `runCatching` → FATAL；改用 `aria2.removeDownloadResult`（`Aria2RpcClient.removeDownloadResult` / `DownloadRepository.removeCompleted`），并把所有 RPC 调用包 `runCatching` + `Log.e` |
 | 10 | 已完成页点文件夹图标「没反应」 | ✅ 已修（`9c8da83`）：导出本身成功（文件已出现在 `/sdcard/Download/`），只是没有 UI 反馈；`CompletedScreen` 用 `CouiPage(snackbarHostState = …)` 显示「已将 X 保存到下载目录 / 保存失败」；`MediaStoreExporter` 先 `delete` 同名 Downloads 行再插入，避免重复导出堆出 `name (1).apk` |
 | 11 | 隐含：`/sdcard/Download` 里出现 `weixin… (1)(2)(3).apk` | ✅ 已修：同 #10 的 MediaStore 去重（先按 DISPLAY_NAME + RELATIVE_PATH 删除旧行） |
+| 12 | 磁力 / `.torrent` 下完一直「进行中」：aria2 继续做种，状态停在 `active`，永远进不了「已完成」 | ✅ 已修（v0.2）：`Aria2Options` 写入 `seed-time=0`（手册原文：*Specifying `--seed-time=0` disables seeding after download completed*） |
+| 13 | `aria2.remove` 掉的任务以 `removed` 态留在 `tellStopped` 里，而 Runner 只显示 complete/error → 记录只增不减 | ✅ 已修（v0.2）：`DownloadRepository.snapshot()` 对 `removed` 记录调 `removeDownloadResult` 清掉（真机 aria2 实测该调用对 `removed` 返回 OK） |
+| 14 | 冷启动时下载页是空的：aria2 只随服务运行，session 文件里的未完成任务看不到 | ✅ 已修（v0.2）：`RunnerApp` 启动时 `Aria2ProcessManager.hasSavedSession()` 为真且引擎没跑 → `DownloadService.start()`，session 里的任务恢复显示（空 session 不启动服务、不弹通知） |
+| 15 | 未写出文件的任务（session 恢复的暂停任务 / 响应头都没到的失败任务）名字显示成 GID | ✅ 已修（v0.2）：`Aria2TaskMapper` 在 `files[0].path` 为空时退到 URI 最后一段（magnet 除外），再退到 GID；有单测 `Aria2TaskMapperTest` |
 
 **为什么用 Android res 而不是 Compose Multiplatform resources**
 
@@ -397,6 +401,68 @@ Runner 是 **Android-only** 项目：`org.jetbrains.compose` 插件在这个工�
 - 单测：`Aria2OptionsTest`、`Aria2RpcClientTest`（5 用例）、`FormattersTest` 全通过
 - 真机已验证：下载 / 暂停 / 恢复 / 删除 / 完成后删除（`removeDownloadResult`）/ 导出到
   `/sdcard/Download`（Snackbar 反馈 + 去重）/ 通知栏按钮 / 后台存活 / 283MB 文件下载完成
+
+---
+
+## 3.4 v0.2 变更记录（2026-12-25）
+
+**功能（对应 §3.1 #6/#7/#8）**
+
+- `.torrent`：新增任务对话框里加「选择 .torrent 文件」（`ActivityResultContracts.OpenDocument`，
+  `*/*`，内容校验 bencode 头 `d`）→ `TorrentFiles.readBase64` 用 `java.util.Base64`（无换行）→
+  `aria2.addTorrent(token, base64, [], options)`。
+- 失败任务：下载页新增「失败」分组（`PreferenceCategory` + 卡片），错误信息显示在卡片副标题；
+  按钮 = 重试（`COUIIcons.Refresh`，`retry`）/ 复制链接 / 删除（`removeDownloadResult`）。
+- 复制链接：`COUIIcons.Copy`，Downloads 与 Completed 卡片都有，Snackbar 提示「已复制链接」。
+- 改名：已完成卡片的「保存到下载目录」先弹 `SaveAsDialog`（`OverlayDialog` + `TextField`），
+  `MediaStoreExporter.export(context, file, name)` 用新名字写 `MediaStore.Downloads`。
+- 引擎版本：`aria2.getVersion` → 设置页「引擎」显示真实版本（取不到时回退静态 `aria2 1.37.0`）。
+- 冷启动恢复 session（§3.1 #14）；`seed-time=0`（#12）；清理 `removed` 记录（#13）；
+  GID → URI 末段作为任务名兜底（#15）。
+
+**为什么「改名」只改导出文件名**
+
+aria2 用 `files[0].path` 作为任务的唯一身份：把应用内目录里的文件改名后，`tellStopped` 里那条
+已完成记录还指向旧路径，导出/删除都会失败。要让 aria2 的记录跟着变只能 `aria2.changeOption` +
+重下（手册允许改 `out`，但已下载的 `.aria2` 控制文件会失配，等于重下）。所以改名发生在
+**导出这一步**（`Save as`），应用内目录与 aria2 记录保持一致。`changeOption` 的可行性已查证
+（手册 1.37.0：`out` 不在禁止列表内），留作 v0.3 的「下载前改名」候选。
+
+**RPC 语义（对真实 aria2 1.37.0 验证，Windows 版同版本号 `aria2c.exe`）**
+
+- `aria2.addTorrent` 的参数字形：`[token, base64, [], options]`（空的 `uris` 数组不能省，否则
+  `options` 位置错）→ 返回 GID；任务 `status=active`、`files[0].uris=[]`、有 `bittorrent` 键。
+- `aria2.remove` 的活动任务在 `tellStopped` 里是 `status=removed`，`errorCode=31`；
+  `removeDownloadResult` 对 `error` 与 `removed` 都返回 `OK`（所以 snapshot 里清 `removed` 是安全的）。
+- 失败任务记录：`status=error`、`errorCode`、`errorMessage`（如 `3` / `Resource not found`），
+  `files[0].uris[0].uri` 仍在 → 重试有 URI 可用。
+- 重试序列：`removeDownloadResult(旧 gid)` + `addUri(同一 URI)` → 只剩新记录。
+- 使用与本 App 相同的 conf（含 `seed-time=0`、`follow-torrent=false`）启动 aria2c 无「unknown option」报错
+  → 生成的所有选项名都合法。
+
+**真机验证（Realme RMX3366 / Android 14，`4165d652`）**
+
+- 失败流程：加 `http://127.0.0.1:1/x` → 下载页出现「失败」分组 + `Connection refused`；点重试 →
+  GID 从 `51295c47…` 变成 `3b634a62…`（旧记录被丢掉）；点复制链接 → Snackbar「已复制链接」；
+  点删除 → 回到空状态。
+- `.torrent`：`adb push` 一个手写 bencode 的 127B `.torrent`（sha1("hello")，piece 16K）→ 选择器选中 →
+  任务出现（`hello`，`0 B / 5 B`），说明 `content://` 读取 + base64 + `addTorrent` 全通。
+- 改名/导出：`adb forward` 到 App 的 aria2 RPC 拿到 conf 里的端口/密钥，直接 `addUri` 一个
+  `NOTICE` 文件 → 已完成页 → 点文件夹 → `SaveAsDialog` 预填 `NOTICE` → 改成 `NOTICEv2` → 保存 →
+  `/sdcard/Download/NOTICEv2`（1719 B）出现。
+- 冷启动恢复：`addUri` 大文件 + `pause` → 等 session 落盘（文件里出现 `pause=true`）→
+  `am force-stop` → 重新打开 → 服务自动起来、`libaria2c.so` 在跑、暂停任务回到列表。
+- 设置页「引擎」= `aria2 1.37.0`（无 `getVersion failed` 日志 → 走的是 RPC）。
+- `ktlintCheck testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL；
+  单测 28 个：`Aria2OptionsTest` 7、`Aria2RpcClientTest` 6、`Aria2TaskMapperTest` 3、
+  `TorrentFilesTest` 3、`FormattersTest` 8、`ExampleUnitTest` 1。
+
+**排查记录：新建任务对话框里的「旧链接」不是 bug**
+
+调试时看到 `AddTaskDialog` 打开后输入框带着上次的链接（甚至卸载重装后还在），一度怀疑
+COUI `TextField` 内部有可保存状态。实际是 **剪贴板预填**（v0.1 的功能）：此前点过失败任务的
+「复制链接」，剪贴板里就是 `http://127.0.0.1:1/x`，`LaunchedEffect(show)` 在输入框为空时把它
+填了进来。清掉剪贴板后行为正常 —— 无需改动。
 
 ---
 

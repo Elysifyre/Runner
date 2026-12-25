@@ -23,17 +23,20 @@ import io.github.suqi8.coui.kmp.basic.IconButton
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.icon.COUIIcons
+import io.github.suqi8.coui.kmp.icon.extended.Copy
 import io.github.suqi8.coui.kmp.icon.extended.Delete
 import io.github.suqi8.coui.kmp.icon.extended.Folder
 import io.github.suqi8.coui.kmp.icon.extended.Pause
 import io.github.suqi8.coui.kmp.icon.extended.Play
+import io.github.suqi8.coui.kmp.icon.extended.Refresh
 import io.github.suqi8.coui.kmp.theme.COUITheme
 
 /**
- * One download row: name, progress, speed, and pause/resume/remove actions.
+ * One download row: name, progress, speed, and the actions that fit the task's state.
  *
- * A COUI `Card` with 16dp page padding (the page gives the gap).
- * [onExport] is only shown on finished tasks that have a file to copy out.
+ * A COUI `Card` with 16dp page padding (the page gives the gap). Each optional callback
+ * decides whether its button is shown: pause/resume for a live task, retry for a failed
+ * one, export for a finished one, copy link whenever aria2 knows the URI.
  */
 @Composable
 fun DownloadTaskCard(
@@ -42,7 +45,9 @@ fun DownloadTaskCard(
     modifier: Modifier = Modifier,
     onPause: (() -> Unit)? = null,
     onResume: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
+    onCopyLink: (() -> Unit)? = null,
 ) {
     val colors = COUITheme.colorScheme
     val texts = COUITheme.textStyles
@@ -77,7 +82,7 @@ fun DownloadTaskCard(
                     IconButton(onClick = onPause) {
                         Icon(
                             imageVector = COUIIcons.Pause,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.downloads_action_pause),
                             tint = colors.labelPrimary,
                             modifier = Modifier.size(24.dp),
                         )
@@ -86,8 +91,27 @@ fun DownloadTaskCard(
                     IconButton(onClick = onResume) {
                         Icon(
                             imageVector = COUIIcons.Play,
-                            contentDescription = null,
+                            contentDescription = stringResource(R.string.downloads_action_resume),
                             tint = colors.labelPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                } else if (onRetry != null && task.status == DownloadStatus.Error && task.uri.isNotBlank()) {
+                    IconButton(onClick = onRetry) {
+                        Icon(
+                            imageVector = COUIIcons.Refresh,
+                            contentDescription = stringResource(R.string.downloads_action_retry),
+                            tint = colors.labelPrimary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                if (onCopyLink != null && task.uri.isNotBlank()) {
+                    IconButton(onClick = onCopyLink) {
+                        Icon(
+                            imageVector = COUIIcons.Copy,
+                            contentDescription = stringResource(R.string.downloads_action_copy_link),
+                            tint = colors.labelSecondary,
                             modifier = Modifier.size(24.dp),
                         )
                     }

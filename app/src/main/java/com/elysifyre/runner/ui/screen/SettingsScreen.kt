@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
+import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.CouiTopBarStyle
 import io.github.suqi8.coui.kmp.basic.Card
@@ -20,6 +22,9 @@ import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.preference.SwitchPreference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Settings page: the COUI settings recipe —
@@ -36,7 +41,17 @@ fun SettingsScreen(
     bottomBar: @Composable () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<String?>(null) }
-    val engineText = stringResource(R.string.settings_engine_summary)
+    // The real engine version comes from aria2.getVersion; until the engine is up there is
+    // nothing to ask, so the build-time version is the fallback and the page re-tries.
+    val engineVersion by produceState<String?>(initialValue = null) {
+        while (value == null) {
+            value = withContext(Dispatchers.IO) { RunnerEngine.repository.engineVersion() }
+            if (value == null) delay(ENGINE_RETRY_MS)
+        }
+    }
+    val engineText =
+        engineVersion?.let { stringResource(R.string.settings_engine_summary_version, it) }
+            ?: stringResource(R.string.settings_engine_summary)
     val licenceText = stringResource(R.string.settings_open_source_text)
 
     CouiPage(
@@ -89,7 +104,7 @@ fun SettingsScreen(
                     item {
                         ArrowPreference(
                             title = stringResource(R.string.settings_engine),
-                            summary = stringResource(R.string.settings_engine_summary),
+                            summary = engineText,
                             onClick = { dialog = engineText },
                         )
                     }
@@ -131,3 +146,6 @@ private fun InfoDialog(
         )
     }
 }
+
+/** How long the engine row waits before asking aria2 for its version again. */
+private const val ENGINE_RETRY_MS = 2_000L

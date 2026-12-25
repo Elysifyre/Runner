@@ -33,6 +33,17 @@ class Aria2ProcessManager(
     fun isRunning(): Boolean = process?.let { it.isAlive } ?: false
 
     /**
+     * True when aria2's session file still lists downloads from a previous run.
+     *
+     * aria2 saves active / waiting / paused downloads on exit (complete ones are not
+     * saved), so a non-empty file means there is unfinished work to bring back.
+     */
+    fun hasSavedSession(): Boolean {
+        val session = File(settings.sessionFile(appContext.filesDir.path))
+        return session.isFile && session.length() > 0L
+    }
+
+    /**
      * Starts aria2c and waits until its RPC answers `aria2.getVersion`.
      * Returns false when the binary is missing, the process exits early, or
      * the RPC never comes up.

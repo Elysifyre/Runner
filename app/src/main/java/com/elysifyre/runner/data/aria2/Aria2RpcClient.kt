@@ -57,6 +57,22 @@ class Aria2RpcClient(
             add(buildJsonArray { uris.forEach { add(it) } })
         }, options).jsonPrimitive.content
 
+    /**
+     * Adds a BitTorrent download from the content of a `.torrent` file.
+     *
+     * The torrent is the file's *content*, base64-encoded on one line. The parameters are
+     * positional: `[token, torrent, uris, options]` — `uris` are web seeds and Runner has
+     * none, but the empty array has to be there because options come after it.
+     */
+    fun addTorrent(
+        torrentBase64: String,
+        options: Map<String, String> = emptyMap(),
+    ): String =
+        call("aria2.addTorrent", {
+            add(torrentBase64)
+            add(buildJsonArray {})
+        }, options).jsonPrimitive.content
+
     fun tellStatus(gid: String): JsonObject = call("aria2.tellStatus", { add(gid) }).jsonObject
 
     fun tellActive(): List<JsonObject> = call("aria2.tellActive").jsonArray.map { it.jsonObject }

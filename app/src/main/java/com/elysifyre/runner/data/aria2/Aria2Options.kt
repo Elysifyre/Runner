@@ -44,6 +44,10 @@ data class Aria2Options(
             add("continue=true")
             add("follow-torrent=false")
             add("follow-metalink=false")
+            // A magnet / .torrent download keeps *seeding* after the data is complete, and
+            // aria2 reports it as "active" until seeding stops — it would never reach
+            // "complete". seed-time=0 ends seeding as soon as the download finishes.
+            add("seed-time=0")
             add("quiet=false")
             add("log-level=notice")
             if (!caCertificate.isNullOrEmpty()) add("ca-certificate=$caCertificate")

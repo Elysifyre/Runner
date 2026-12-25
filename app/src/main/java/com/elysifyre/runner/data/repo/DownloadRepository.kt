@@ -1,5 +1,6 @@
 package com.elysifyre.runner.data.repo
 
+import android.util.Log
 import com.elysifyre.runner.data.aria2.Aria2RpcClient
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
@@ -18,12 +19,16 @@ object Aria2TaskMapper {
         val files = obj["files"] as? JsonArray
         val first = files?.firstOrNull() as? JsonObject
         val filePath = (first?.get("path") as? JsonPrimitive)?.content.orEmpty()
-        val name = filePath.substringAfterLast('/').ifEmpty { str("gid") }
         val uri =
             (
                 (first?.get("uris") as? JsonArray)
                     ?.firstOrNull() as? JsonObject
             )?.let { (it["uri"] as? JsonPrimitive)?.content }.orEmpty()
+        // A task that has not written a file yet — a paused download restored from the session,
+        // or one that failed before the response headers arrived — has no path. The last URI
+        // segment is what the file will be called, so show that before falling back to the GID.
+        val uriName = if (uri.startsWith("magnet:")) "" else uri.substringBefore('?').substringAfterLast('/')
+        val name = filePath.substringAfterLast('/').ifEmpty { uriName }.ifEmpty { str("gid") }
 
         return DownloadTask(
             gid = str("gid"),
@@ -55,14 +60,46 @@ class DownloadRepository(
     fun snapshot(): DownloadSnapshot {
         val active = runCatching { client.tellActive().map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
         val waiting = runCatching { client.tellWaiting(0, 100).map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
-        val stopped = runCatching { client.tellStopped(0, 100).map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
+        val stoppedAll = runCatching { client.tellStopped(0, 100).map(Aria2TaskMapper::map) }.getOrDefault(emptyList())
+        // `aria2.remove` on a running task leaves it in tellStopped as "removed". Runner shows
+        // only complete and failed tasks, so those records are invisible — drop them instead
+        // of letting them pile up in aria2's (capped) result list.
+        stoppedAll
+            .filter { it.status == DownloadStatus.Removed }
+            .forEach { task ->
+                runCatching { client.removeDownloadResult(task.gid) }
+                    .onFailure { Log.w(TAG, "could not drop removed result ${task.gid}", it) }
+            }
+        val stopped = stoppedAll.filter { it.status != DownloadStatus.Removed }
         val stat = runCatching { client.getGlobalStat() }.getOrNull()
         val down = (stat?.get("downloadSpeed") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
         val up = (stat?.get("uploadSpeed") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
         return DownloadSnapshot(active, waiting, stopped, down, up)
     }
 
+    /** The aria2 version from ``aria2.getVersion`` ("1.37.0"), or null when the engine is down. */
+    fun engineVersion(): String? =
+        runCatching { (client.getVersion()["version"] as? JsonPrimitive)?.content }
+            .onFailure { Log.w(TAG, "getVersion failed", it) }
+            .getOrNull()
+
     fun addUri(uri: String): String = client.addUri(listOf(uri))
+
+    /** Adds a BitTorrent download from a `.torrent` file's base64 content. */
+    fun addTorrent(torrentBase64: String): String = client.addTorrent(torrentBase64)
+
+    /**
+     * Starts a failed task again.
+     *
+     * aria2 keeps the old `error` record in tellStopped, so it is dropped first and the
+     * original URI is added as a fresh download — otherwise the failed row would stay
+     * next to the new one.
+     */
+    fun retry(task: DownloadTask): String {
+        runCatching { client.removeDownloadResult(task.gid) }
+            .onFailure { Log.w(TAG, "could not drop the failed record ${task.gid}", it) }
+        return client.addUri(listOf(task.uri))
+    }
 
     fun pause(gid: String) = client.pause(gid)
 
@@ -82,4 +119,8 @@ class DownloadRepository(
     fun pauseAll() = client.pauseAll()
 
     fun unpauseAll() = client.unpauseAll()
+
+    private companion object {
+        const val TAG = "DownloadRepository"
+    }
 }
