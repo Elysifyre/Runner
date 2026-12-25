@@ -7,6 +7,7 @@ import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.SpeedLimits
+import com.elysifyre.runner.domain.TaskOptions
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -87,10 +88,16 @@ class DownloadRepository(
             .onFailure { Log.w(TAG, "getVersion failed", it) }
             .getOrNull()
 
-    fun addUri(uri: String): String = client.addUri(listOf(uri))
+    fun addUri(
+        uri: String,
+        options: TaskOptions = TaskOptions(),
+    ): String = client.addUri(listOf(uri), options.toAria2Options())
 
     /** Adds a BitTorrent download from a `.torrent` file's base64 content. */
-    fun addTorrent(torrentBase64: String): String = client.addTorrent(torrentBase64)
+    fun addTorrent(
+        torrentBase64: String,
+        options: TaskOptions = TaskOptions(),
+    ): String = client.addTorrent(torrentBase64, options.toAria2Options())
 
     /** Adds the downloads a Metalink document describes; returns the GIDs aria2 created. */
     fun addMetalink(metalinkBase64: String): List<String> = client.addMetalink(metalinkBase64)
