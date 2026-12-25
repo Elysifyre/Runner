@@ -151,6 +151,24 @@ class DownloadRepository(
 
     fun pauseAll() = client.pauseAll()
 
+    /**
+     * Pushes the global limits to a running engine (`aria2.changeGlobalOption`), so a new
+     * speed cap or parallel count applies to the downloads already in flight.
+     *
+     * [speedLimitKb] of 0 means unlimited — aria2 spells that as `0`.
+     */
+    fun applyLimits(
+        speedLimitKb: Int,
+        maxConcurrent: Int,
+    ) {
+        client.changeGlobalOption(
+            mapOf(
+                "max-overall-download-limit" to if (speedLimitKb > 0) "${speedLimitKb}K" else "0",
+                "max-concurrent-downloads" to maxConcurrent.toString(),
+            ),
+        )
+    }
+
     fun unpauseAll() = client.unpauseAll()
 
     private companion object {

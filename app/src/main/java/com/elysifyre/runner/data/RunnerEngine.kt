@@ -40,4 +40,20 @@ object RunnerEngine {
                     ),
                 ).also { repositoryCache = it }
             }
+
+    /**
+     * Persists the global limits and applies them to a running engine right away.
+     *
+     * The values also go into aria2.conf on the next start, so they survive an engine
+     * restart; `changeGlobalOption` only runs when there is an engine to talk to.
+     * Blocking (RPC): call it off the main thread.
+     */
+    fun setLimits(
+        speedLimitKb: Int,
+        maxConcurrent: Int,
+    ) {
+        processManager.maxDownloadLimitKb = speedLimitKb
+        processManager.maxConcurrentDownloads = maxConcurrent
+        if (processManager.isRunning()) repository.applyLimits(speedLimitKb, maxConcurrent)
+    }
 }

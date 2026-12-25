@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import com.elysifyre.runner.R
+import com.elysifyre.runner.domain.Links
 import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.basic.TextField
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
@@ -39,11 +40,12 @@ fun AddTaskDialog(
     onConfirm: (String) -> Unit,
     modifier: Modifier = Modifier,
     onFilePicked: (Uri) -> Unit = {},
+    prefill: String? = null,
 ) {
     var text by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     val trimmed = text.trim()
-    val valid = isValidUri(trimmed)
+    val valid = Links.isSupported(trimmed)
     // Any MIME type: a .torrent is reported as application/x-bittorrent by some file
     // managers and as octet-stream by others, so the content is checked when it is read.
     val filePicker =
@@ -54,15 +56,21 @@ fun AddTaskDialog(
             }
         }
 
-    LaunchedEffect(show) {
-        if (show && text.isEmpty()) {
+    // A link shared into Runner (or a pending one from the caller) wins over the clipboard.
+    LaunchedEffect(show, prefill) {
+        if (!show) return@LaunchedEffect
+        if (prefill != null) {
+            text = prefill
+            return@LaunchedEffect
+        }
+        if (text.isEmpty()) {
             val clip =
                 clipboard
                     .getText()
                     ?.text
                     ?.trim()
                     .orEmpty()
-            if (isValidUri(clip)) text = clip
+            if (Links.isSupported(clip)) text = clip
         }
     }
 
@@ -109,17 +117,4 @@ fun AddTaskDialog(
                 ),
         )
     }
-}
-
-/**
- * v0.1 accepts direct links and BitTorrent magnet links — the two URI kinds aria2's
- * `addUri` takes. The scheme check keeps a stray word from being sent to aria2.
- */
-private fun isValidUri(text: String): Boolean {
-    val lower = text.lowercase()
-    if (lower.startsWith("magnet:?")) return true
-    return lower.startsWith("http://") ||
-        lower.startsWith("https://") ||
-        lower.startsWith("ftp://") ||
-        lower.startsWith("sftp://")
 }

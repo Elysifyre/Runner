@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v0.3.0-green.svg)](https://github.com/Elysifyre/Runner/releases/tag/v0.3.0)
+[![Release](https://img.shields.io/badge/release-v0.4.0-green.svg)](https://github.com/Elysifyre/Runner/releases/tag/v0.4.0)
 
 **Runner** — a professional, open-source Android downloader.
 
@@ -12,19 +12,20 @@
 - **Kotlin** 2.4.10 · **AGP** 9.5.3 · **Gradle** 9.6.0 · **compileSdk/targetSdk** 37 ·
   **minSdk** 33
 
-> Status: **v0.3.0** released — see [Releases](https://github.com/Elysifyre/Runner/releases/tag/v0.3.0).
+> Status: **v0.4.0** released — see [Releases](https://github.com/Elysifyre/Runner/releases/tag/v0.4.0).
 > See [`docs/PLAN.md`](docs/PLAN.md) for the construction checklist, the verified facts and the
 > design constraints.
 
 ## Download
 
-**v0.3.0** — signed APK: [`app-release.apk`](https://github.com/Elysifyre/Runner/releases/download/v0.3.0/app-release.apk)
-(Android 13+, `arm64-v8a` / `x86_64`). See the [release notes](https://github.com/Elysifyre/Runner/releases/tag/v0.3.0),
+**v0.4.0** — signed APK: [`app-release.apk`](https://github.com/Elysifyre/Runner/releases/download/v0.4.0/app-release.apk)
+(Android 13+, `arm64-v8a` / `x86_64`). See the [release notes](https://github.com/Elysifyre/Runner/releases/tag/v0.4.0),
 [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
 ## Features
 
 - HTTP(S) / FTP direct downloads, magnet links, `.torrent` files and Metalink (`.meta4`) via aria2
+- **Share → Runner**: a link shared from a browser or another app lands in the add dialog
 - Download list with progress, speed, pause / resume / remove, copy link
 - **Failed** section: the error message, retry, copy link, remove
 - **Completed** list: save a finished file to the public Downloads folder (rename it on the way)
@@ -32,9 +33,9 @@
 - Unfinished downloads come back after a restart — and after a reboot
 - Foreground service + notification with pause-all / resume-all / stop
 - COUI (ColorOS 17) interface: collapsing top bar, cards, `EmptyState`, dialogs, bottom nav
-- Settings: download folder, material-blur toggle, battery-optimisation exemption, real engine version, licences
+- Settings: download folder, material-blur toggle, **speed limit** and **parallel downloads** (applied to running tasks), battery-optimisation exemption, real engine version, licences
 
-Still planned: a speed-limit and parallel-downloads setting, and per-task notifications.
+Still planned: per-task notifications.
 
 ## Build
 
@@ -67,7 +68,7 @@ adb -s 4165d652 install -r app/build/outputs/apk/debug/app-debug.apk
 app/src/main/java/com/elysifyre/runner/
   MainActivity.kt
   data/            aria2 process manager, JSON-RPC client, download repository
-  domain/          DownloadTask, DownloadSnapshot, Formatters
+  domain/          DownloadTask, DownloadSnapshot, Formatters, Links
   service/         DownloadService (foreground service + notification)
   ui/              CouiBlur, CouiPage (COUI skill scaffold), screens, components, theme
 tools/build-aria2/ cross-compile aria2c for Android (GitHub Actions workflow)

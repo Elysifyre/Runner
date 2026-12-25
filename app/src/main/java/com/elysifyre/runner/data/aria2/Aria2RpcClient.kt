@@ -100,6 +100,16 @@ class Aria2RpcClient(
         options: Map<String, String>,
     ): String = call("aria2.changeOption", { add(gid) }, options).jsonPrimitive.content
 
+    /**
+     * Changes global options at runtime (`aria2.changeGlobalOption`); answers `OK`.
+     *
+     * aria2 only accepts a subset of its options here — among them
+     * `max-concurrent-downloads` and `max-overall-download-limit`, which is what Runner uses
+     * so a new limit applies to running downloads without restarting the engine.
+     */
+    fun changeGlobalOption(options: Map<String, String>): String =
+        call("aria2.changeGlobalOption", null, options).jsonPrimitive.content
+
     fun tellStatus(gid: String): JsonObject = call("aria2.tellStatus", { add(gid) }).jsonObject
 
     fun tellActive(): List<JsonObject> = call("aria2.tellActive").jsonArray.map { it.jsonObject }

@@ -150,6 +150,26 @@ class Aria2RpcClientTest {
     }
 
     @Test
+    fun changeGlobalOptionSendsOnlyTheTokenThenTheOptions() {
+        // aria2.changeGlobalOption([secret, ]options) — used for the live speed limit and the
+        // parallel-download count, so the change reaches downloads already in flight.
+        val body =
+            Aria2RpcClient.buildRequest(
+                id = "1",
+                method = "aria2.changeGlobalOption",
+                params = null,
+                options = mapOf("max-overall-download-limit" to "512K", "max-concurrent-downloads" to "2"),
+                secret = secret,
+            )
+        val p = params(body)
+        assertEquals(2, p.size)
+        assertEquals("token:$secret", (p[0] as JsonPrimitive).content)
+        val opts = p[1] as JsonObject
+        assertEquals("512K", (opts["max-overall-download-limit"] as JsonPrimitive).content)
+        assertEquals("2", (opts["max-concurrent-downloads"] as JsonPrimitive).content)
+    }
+
+    @Test
     fun requestCarriesJsonRpcVersionAndId() {
         val body =
             Aria2RpcClient.buildRequest("42", "aria2.getVersion", null, emptyMap(), secret)

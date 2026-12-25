@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,14 +58,26 @@ fun DownloadsScreen(
     snapshot: DownloadSnapshot,
     modifier: Modifier = Modifier,
     bottomBar: @Composable () -> Unit = {},
+    pendingUrl: String? = null,
+    onPendingUrlHandled: () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var renameTarget by remember { mutableStateOf<DownloadTask?>(null) }
+    var prefill by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // A link shared into Runner from another app: open the dialog with it already filled in.
+    LaunchedEffect(pendingUrl) {
+        if (pendingUrl != null) {
+            prefill = pendingUrl
+            showAddDialog = true
+            onPendingUrlHandled()
+        }
+    }
 
     /** Puts the task's URI on the clipboard and confirms it in the page snackbar. */
     fun copyLink(task: DownloadTask) {
@@ -178,11 +191,16 @@ fun DownloadsScreen(
         overlays = {
             AddTaskDialog(
                 show = showAddDialog,
-                onDismiss = { showAddDialog = false },
+                onDismiss = {
+                    showAddDialog = false
+                    prefill = null
+                },
                 onConfirm = { url ->
                     showAddDialog = false
+                    prefill = null
                     addWithEngine(url) { RunnerEngine.repository.addUri(url) }
                 },
+                prefill = prefill,
                 onFilePicked = { uri ->
                     showAddDialog = false
                     // The picker hands out a content:// Uri and aria2 needs the file's bytes,

@@ -87,6 +87,9 @@
     <string name="settings_battery">电池优化</string>
     <string name="settings_battery_summary_on">Runner 已忽略电池优化</string>
     <string name="settings_battery_summary_off">点击以允许后台持续下载</string>
+    <string name="settings_speed_limit">限速</string>
+    <string name="settings_speed_limit_summary">所有任务的总下载速度上限</string>
+    <string name="settings_speed_unlimited">不限</string>
     <string name="settings_max_concurrent">并行下载数</string>
     <string name="settings_max_concurrent_summary">同时下载的任务数量</string>
     <string name="settings_section_about">关于</string>

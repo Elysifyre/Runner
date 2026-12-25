@@ -19,6 +19,21 @@ object Formatters {
     /** Bytes per second -> "1.5 MB/s". */
     fun speed(bytesPerSecond: Long): String = if (bytesPerSecond <= 0L) "0 B/s" else "${bytes(bytesPerSecond)}/s"
 
+    /**
+     * A speed cap in KB/s for the settings row: 0 -> [unlimited], 512 -> "512 KB/s",
+     * 1024 -> "1 MB/s". Whole megabytes are shown as such because that is how the caps are
+     * picked; anything else keeps KB/s so the exact cap stays visible.
+     */
+    fun speedLimit(
+        kb: Int,
+        unlimited: String,
+    ): String =
+        when {
+            kb <= 0 -> unlimited
+            kb % 1024 == 0 -> "${kb / 1024} MB/s"
+            else -> "$kb KB/s"
+        }
+
     /** Seconds -> "1:02:03" / "02:03". -1 means unknown. */
     fun duration(seconds: Long): String {
         if (seconds < 0L) return "--:--"

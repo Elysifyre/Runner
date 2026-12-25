@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.3（已发布）
-> 状态: 阶段 7（v0.3 待办）已完成并在真机验证
+> 版本: v0.4（已发布）
+> 状态: 阶段 8（v0.4：分享链接接收 + 限速/并行下载数）已完成并在真机验证
 > 最后更新: 2026-12-25
 
 ---
@@ -339,6 +339,8 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 17 | 等待/暂停的任务不能改名（v0.2 只做了「导出时改名」） | ✅ 已修（v0.3）：`aria2.changeOption(gid, {out})` + 先把磁盘上的半成品和 `*.aria2` 控制文件一起改名（`DownloadFiles.renamePartial`），这样重命名后继续下载不会从头开始；只对单文件、非种子、waiting/paused 的任务开放 |
 | 18 | 卡片上的信息被截断（完整路径、链接、长错误信息看不到） | ✅ 已修（v0.3）：点卡片打开 `TaskDetailDialog`（状态 / 大小 / 速度 / 连接数 / 文件 / 链接 / 错误），「重命名」入口也在这里（不再占卡片图标位） |
 | 19 | 后台存活：没有电池优化豁免入口，重启后不恢复 | ✅ 已修（v0.3）：设置页「电池优化」调系统豁免弹窗（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，失败回退到设置列表），每 2s 重新读一次状态；`BootReceiver` 收 `BOOT_COMPLETED`，只有 session 非空才起服务 |
+| 20 | 从浏览器 / 其它 App 分享链接给 Runner 没有入口（只能进 App 手动粘贴） | ✅ 已修（v0.4）：`MainActivity` 加 `ACTION_SEND` + `text/plain` intent-filter、`launchMode=singleTop` + `onNewIntent`；`Links.firstLink` 从分享文本里挑第一个受支持的链接；落在下载页「添加下载」对话框并预填（`AddTaskDialog(prefill = …)`，优先于剪贴板） |
+| 21 | 设置页没有限速 / 并行下载数（v0.3 release notes 里还写着 *Still planned*） | ✅ 已修（v0.4）：两个 `OverlayDropdownPreference`（限速 不限 / 256 KB/s / 512 KB/s / 1 / 2 / 5 MB/s；并行 1–5）；存 prefs 并写进 `aria2.conf`（`max-overall-download-limit` / `max-concurrent-downloads`）；引擎在跑时用 `aria2.changeGlobalOption` 立即生效（`RunnerEngine.setLimits`） |
 
 **为什么用 Android res 而不是 Compose Multiplatform resources**
 
@@ -512,6 +514,63 @@ COUI `TextField` 内部有可保存状态。实际是 **剪贴板预填**（v0.1
 - 构建：`ktlintCheck testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL；
   单测 **37** 个：`Aria2OptionsTest` 7、`Aria2RpcClientTest` 8（+`addMetalink` / `changeOption` 参数字形）、
   `DownloadFilesTest` 5、`PickedFilesTest` 5、`Aria2TaskMapperTest` 3、`FormattersTest` 8、`ExampleUnitTest` 1。
+
+## 3.6 v0.4 变更记录（2026-12-25）
+
+**功能（对应 §3.1 #20/#21）**
+
+- **分享链接进来**：`MainActivity` 加 `ACTION_SEND` + `text/plain` 的 intent-filter 与
+  `launchMode="singleTop"`（Runner 已在前台时走 `onNewIntent`，不重建 Activity）。
+  `MainActivity.sharedText()` 取 `EXTRA_TEXT` → `Links.firstLink()`（按空白切词，取第一个
+  以 `http://` / `https://` / `ftp://` / `sftp://` / `magnet:?` 开头的片段；都没有时原样返回，
+  让用户看到到底分享了什么）。链接经 `RunnerApp(sharedUrl = …)` 切到下载页 →
+  `DownloadsScreen(pendingUrl = …)` 打开「添加下载」并 `prefill`；`AddTaskDialog` 的预填优先级
+  是 `prefill` > 剪贴板，关闭/确认后清掉。
+- **`Links`（`domain/Links.kt`）**：`isSupported()` / `firstLink()`，有 `LinksTest`（4 例）。
+  `AddTaskDialog` 里原来的私有 `isValidUri()` 删掉，链接规则只剩这一处。
+- **限速**：`Aria2Settings` 新增 `max_download_limit_kb`（默认 0 = 不限）；
+  `Aria2Options` 的 `max-overall-download-limit` 早就存在，`Aria2ProcessManager` 启动时把设置
+  传进去（0 不写该行）。设置页下拉：不限 / 256 KB/s / 512 KB/s / 1 / 2 / 5 MB/s。
+- **并行下载数**：`Aria2Settings` 新增 `max_concurrent_downloads`（默认 3，范围 1–10）；
+  设置页下拉 1–5（`PARALLEL_CHOICES = 1..5`，标签就是数字）。同样写进 `aria2.conf`。
+- **即时生效**：`Aria2RpcClient.changeGlobalOption(options)`（`aria2.changeGlobalOption`）→
+  `DownloadRepository.applyLimits()`（`0` 传 `"0"`，否则 `"512K"`）→ `RunnerEngine.setLimits()`
+  先存 prefs、引擎在跑时才下发；`RunnerApp.updateLimits()` 在 `Dispatchers.IO` 上调用并
+  `runCatching` + `Log.w`。所以改设置不用重启引擎，也不影响已在下载的任务。
+- **标签**：`Formatters.speedLimit(kb, unlimited)`（`0` → 资源里的「不限 / Unlimited」，
+  整 MB → `"5 MB/s"`，其余 → `"512 KB/s"`）+ 2 个单测；`settings_speed_limit` /
+  `settings_speed_limit_summary` / `settings_speed_unlimited` 三条新字符串（`settings_max_concurrent*`
+  两条在 v0.3 前就在资源里、这次才用上）。
+
+**真机验证（Realme RMX3366 / Android 14，`4165d652`）**
+
+- **分享**：`am start -a android.intent.action.SEND -t text/plain --es
+  android.intent.extra.TEXT 'look at this: https://example.com/shared.zip'
+  -n com.elysifyre.runner/.MainActivity`，App 已在前台 → 系统提示
+  `intent has been delivered to currently running top-most instance`（走 `onNewIntent`）→
+  落在下载页弹出「添加下载」，输入框预填 `https://example.com/shared.zip`（uiautomator dump 可见）。
+  踩坑：带空格的分享文本必须整体加引号交给设备 shell，否则 `adb shell` 按空格拆参数，
+  报 `unable to resolve Intent … pkg=at`。
+- **启动写 conf**：设置页选 `5 MB/s` → 点「添加下载」把引擎拉起来 →
+  `files/aria2.conf` 出现 `max-concurrent-downloads=3` 与 `max-overall-download-limit=5120K`。
+- **运行中生效**：`adb forward tcp:18080 tcp:<conf 里的 rpc-listen-port>` 后调
+  `aria2.getGlobalOption`：`max-overall-download-limit = 5242880`；引擎运行中把限速改成
+  `512 KB/s` → 立刻读到 `524288`（`shared_prefs/aria2.xml` 同步 `512`）；改「不限」→ `0`。
+  并行下载数改 `2` → RPC `max-concurrent-downloads = 2`，改回 `3` → `3`。
+- 构建：`ktlintCheck testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL；
+  单测 **44** 个：`Aria2OptionsTest` 7、`Aria2RpcClientTest` 9（+`changeGlobalOption` 参数字形）、
+  `DownloadFilesTest` 5、`PickedFilesTest` 5、`Aria2TaskMapperTest` 3、`FormattersTest` 10
+  （+2 `speedLimit`）、`LinksTest` 4、`ExampleUnitTest` 1。
+
+**排查记录：`files/aria2.conf` 不存在 ≠ bug**
+
+验证时先在设置页选了 5 MB/s，`shared_prefs/aria2.xml` 里有值，但 `files/aria2.conf` 找不到 ——
+conf 只在引擎启动时重写，而这次安装之后引擎从没起来过（`files/` 里连 `aria2.session` 都没有），
+所以「运行中下发」那条路径当时根本没被执行。点一次「添加下载」启动引擎后，conf 与
+`getGlobalOption` 两边就都对上了。
+
+---
+
 
 ---
 

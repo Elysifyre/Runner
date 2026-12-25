@@ -30,6 +30,23 @@ class FormattersTest {
     }
 
     @Test
+    fun speedLimitUsesTheUnlimitedWordForZero() {
+        assertEquals("Unlimited", Formatters.speedLimit(0, "Unlimited"))
+        assertEquals("Unlimited", Formatters.speedLimit(-5, "Unlimited"))
+        assertEquals("不限", Formatters.speedLimit(0, "不限"))
+    }
+
+    @Test
+    fun speedLimitKeepsKbOrRoundsToWholeMegabytes() {
+        assertEquals("256 KB/s", Formatters.speedLimit(256, "Unlimited"))
+        assertEquals("512 KB/s", Formatters.speedLimit(512, "Unlimited"))
+        assertEquals("1 MB/s", Formatters.speedLimit(1024, "Unlimited"))
+        assertEquals("2 MB/s", Formatters.speedLimit(2048, "Unlimited"))
+        assertEquals("5 MB/s", Formatters.speedLimit(5120, "Unlimited"))
+        assertEquals("1536 KB/s", Formatters.speedLimit(1536, "Unlimited"))
+    }
+
+    @Test
     fun durationUnknown() {
         assertEquals("--:--", Formatters.duration(-1))
     }

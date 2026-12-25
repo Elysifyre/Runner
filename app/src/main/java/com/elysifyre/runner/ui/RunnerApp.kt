@@ -7,6 +7,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +26,7 @@ import io.github.suqi8.coui.kmp.icon.extended.Download
 import io.github.suqi8.coui.kmp.icon.extended.FileDownloads
 import io.github.suqi8.coui.kmp.icon.extended.Settings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Tab { Downloads, Completed, Settings }
@@ -38,10 +40,13 @@ fun RunnerApp(
     modifier: Modifier = Modifier,
     blurEnabled: Boolean = true,
     onBlurEnabledChange: (Boolean) -> Unit = {},
+    sharedUrl: String? = null,
+    onSharedUrlHandled: () -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(Tab.Downloads) }
     val snapshot by rememberDownloadSnapshot()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     // aria2 only lives while the service does, so a cold start would show an empty list
     // even when the session file still holds unfinished downloads. Bring the service back
@@ -55,6 +60,28 @@ fun RunnerApp(
                 }.onFailure { Log.w(TAG, "could not read the session", it) }.getOrDefault(false)
             }
         if (restore) DownloadService.start(context)
+    }
+
+    // A link shared into Runner from another app lands on the Downloads page, where the
+    // add dialog opens with it filled in.
+    LaunchedEffect(sharedUrl) {
+        if (sharedUrl != null) tab = Tab.Downloads
+    }
+
+    var speedLimitKb by remember { mutableStateOf(RunnerEngine.processManager.maxDownloadLimitKb) }
+    var maxConcurrent by remember { mutableStateOf(RunnerEngine.processManager.maxConcurrentDownloads) }
+
+    /** Persists the new limits and pushes them to a running engine (no restart needed). */
+    fun updateLimits(
+        speedKb: Int = speedLimitKb,
+        parallel: Int = maxConcurrent,
+    ) {
+        speedLimitKb = speedKb
+        maxConcurrent = parallel
+        scope.launch(Dispatchers.IO) {
+            runCatching { RunnerEngine.setLimits(speedKb, parallel) }
+                .onFailure { Log.w(TAG, "could not apply the limits", it) }
+        }
     }
 
     val bottomBar: @Composable () -> Unit = {
@@ -86,6 +113,8 @@ fun RunnerApp(
                 DownloadsScreen(
                     snapshot = snapshot,
                     bottomBar = bottomBar,
+                    pendingUrl = sharedUrl,
+                    onPendingUrlHandled = onSharedUrlHandled,
                 )
             Tab.Completed ->
                 CompletedScreen(
@@ -97,6 +126,10 @@ fun RunnerApp(
                     downloadDir = RunnerEngine.processManager.downloadDir,
                     blurEnabled = blurEnabled,
                     onBlurEnabledChange = onBlurEnabledChange,
+                    speedLimitKb = speedLimitKb,
+                    onSpeedLimitChange = { kb -> updateLimits(speedKb = kb) },
+                    maxConcurrent = maxConcurrent,
+                    onMaxConcurrentChange = { count -> updateLimits(parallel = count) },
                     bottomBar = bottomBar,
                 )
         }

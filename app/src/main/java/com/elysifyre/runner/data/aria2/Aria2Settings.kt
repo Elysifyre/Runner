@@ -20,6 +20,22 @@ class Aria2Settings(
     val rpcSecret: String
         get() = prefs.getString(KEY_SECRET, null) ?: newSecret()
 
+    /** Global download speed cap in KB/s; 0 means unlimited. */
+    val maxDownloadLimitKb: Int
+        get() = prefs.getInt(KEY_MAX_DOWNLOAD_LIMIT, 0).coerceAtLeast(0)
+
+    fun setMaxDownloadLimitKb(kb: Int) {
+        prefs.edit().putInt(KEY_MAX_DOWNLOAD_LIMIT, kb.coerceAtLeast(0)).apply()
+    }
+
+    /** How many downloads aria2 runs at the same time. */
+    val maxConcurrentDownloads: Int
+        get() = prefs.getInt(KEY_MAX_CONCURRENT, DEFAULT_MAX_CONCURRENT).coerceIn(1, MAX_CONCURRENT_LIMIT)
+
+    fun setMaxConcurrentDownloads(count: Int) {
+        prefs.edit().putInt(KEY_MAX_CONCURRENT, count.coerceIn(1, MAX_CONCURRENT_LIMIT)).apply()
+    }
+
     fun sessionFile(dir: String): String = "$dir/aria2.session"
 
     private fun newPort(): Int {
@@ -38,5 +54,9 @@ class Aria2Settings(
     private companion object {
         const val KEY_PORT = "rpc_port"
         const val KEY_SECRET = "rpc_secret"
+        const val KEY_MAX_DOWNLOAD_LIMIT = "max_download_limit_kb"
+        const val KEY_MAX_CONCURRENT = "max_concurrent_downloads"
+        const val DEFAULT_MAX_CONCURRENT = 3
+        const val MAX_CONCURRENT_LIMIT = 10
     }
 }

@@ -23,6 +23,16 @@ class Aria2ProcessManager(
     val rpcPort: Int get() = settings.rpcPort
     val rpcSecret: String get() = settings.rpcSecret
 
+    /** Global download speed cap in KB/s (0 = unlimited); written into aria2.conf on start. */
+    var maxDownloadLimitKb: Int
+        get() = settings.maxDownloadLimitKb
+        set(value) = settings.setMaxDownloadLimitKb(value)
+
+    /** How many downloads aria2 runs at the same time; written into aria2.conf on start. */
+    var maxConcurrentDownloads: Int
+        get() = settings.maxConcurrentDownloads
+        set(value) = settings.setMaxConcurrentDownloads(value)
+
     /** Directory aria2 writes into — app-private external storage, a real path. */
     val downloadDir: String
         get() {
@@ -70,6 +80,8 @@ class Aria2ProcessManager(
                 sessionFile = settings.sessionFile(appContext.filesDir.path),
                 inputFile = settings.sessionFile(appContext.filesDir.path),
                 caCertificate = caCert?.absolutePath,
+                maxConcurrentDownloads = settings.maxConcurrentDownloads,
+                maxDownloadLimitKb = settings.maxDownloadLimitKb,
             )
         conf.writeText(options.toConfText())
 

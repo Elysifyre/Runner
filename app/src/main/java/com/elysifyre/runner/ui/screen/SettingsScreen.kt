@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.domain.Formatters
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.CouiTopBarStyle
 import io.github.suqi8.coui.kmp.basic.Card
@@ -27,6 +28,7 @@ import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
 import io.github.suqi8.coui.kmp.preference.ArrowPreference
+import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.preference.SwitchPreference
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +47,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     blurEnabled: Boolean = true,
     onBlurEnabledChange: (Boolean) -> Unit = {},
+    speedLimitKb: Int = 0,
+    onSpeedLimitChange: (Int) -> Unit = {},
+    maxConcurrent: Int = 3,
+    onMaxConcurrentChange: (Int) -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<String?>(null) }
@@ -72,6 +78,9 @@ fun SettingsScreen(
         engineVersion?.let { stringResource(R.string.settings_engine_summary_version, it) }
             ?: stringResource(R.string.settings_engine_summary)
     val licenceText = stringResource(R.string.settings_open_source_text)
+    val unlimitedLabel = stringResource(R.string.settings_speed_unlimited)
+    val speedLabels = remember(unlimitedLabel) { SPEED_LIMIT_KB.map { Formatters.speedLimit(it, unlimitedLabel) } }
+    val parallelLabels = remember { PARALLEL_CHOICES.map { it.toString() } }
 
     CouiPage(
         title = stringResource(R.string.settings_title),
@@ -106,6 +115,30 @@ fun SettingsScreen(
                             summary = stringResource(R.string.settings_blur_summary),
                             checked = blurEnabled,
                             onCheckedChange = onBlurEnabledChange,
+                        )
+                    }
+                    item {
+                        // aria2 applies both limits live (aria2.changeGlobalOption), so a change
+                        // here also affects downloads that are already running.
+                        OverlayDropdownPreference(
+                            items = speedLabels,
+                            selectedIndex = SPEED_LIMIT_KB.indexOf(speedLimitKb).takeIf { it >= 0 } ?: 0,
+                            title = stringResource(R.string.settings_speed_limit),
+                            summary = stringResource(R.string.settings_speed_limit_summary),
+                            onSelectedIndexChange = { index -> onSpeedLimitChange(SPEED_LIMIT_KB[index]) },
+                        )
+                    }
+                    item {
+                        OverlayDropdownPreference(
+                            items = parallelLabels,
+                            selectedIndex =
+                                (maxConcurrent - PARALLEL_CHOICES.first).coerceIn(
+                                    0,
+                                    PARALLEL_CHOICES.last - PARALLEL_CHOICES.first,
+                                ),
+                            title = stringResource(R.string.settings_max_concurrent),
+                            summary = stringResource(R.string.settings_max_concurrent_summary),
+                            onSelectedIndexChange = { index -> onMaxConcurrentChange(PARALLEL_CHOICES.first + index) },
                         )
                     }
                     item {
@@ -193,6 +226,12 @@ private const val ENGINE_RETRY_MS = 2_000L
 
 /** How often the battery-optimisation row re-reads the exemption. */
 private const val EXEMPT_POLL_MS = 2_000L
+
+/** The speed caps the settings page offers, in KB/s; 0 is "unlimited". */
+private val SPEED_LIMIT_KB = listOf(0, 256, 512, 1024, 2048, 5120)
+
+/** The parallel-download counts the settings page offers; the labels are these numbers as text. */
+private val PARALLEL_CHOICES = 1..5
 
 /** True when Android will let Runner's foreground service keep running in the background. */
 private fun isBatteryExempt(

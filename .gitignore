@@ -22,6 +22,8 @@ local.properties
 # Build logs
 build_log.txt
 build_err.txt
+build_rel_log.txt
+build_rel_err.txt
 inst_out.txt
 inst_err.txt
 gh_out.txt
