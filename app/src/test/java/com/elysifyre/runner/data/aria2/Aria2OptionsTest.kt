@@ -1,5 +1,6 @@
 package com.elysifyre.runner.data.aria2
 
+import com.elysifyre.runner.domain.SameFilePolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -163,6 +164,21 @@ class Aria2OptionsTest {
     fun rpcCanBeOpenedToTheLanWhenAsked() {
         assertTrue(options().toConfLines().contains("rpc-listen-all=false"))
         assertTrue(options().copy(rpcListenAll = true).toConfLines().contains("rpc-listen-all=true"))
+    }
+
+    @Test
+    fun sameFilePolicyMapsToTheTwoAria2Switches() {
+        val rename = options().toConfLines()
+        assertTrue(rename.contains("auto-file-renaming=true"))
+        assertTrue(rename.contains("allow-overwrite=false"))
+
+        val overwrite = options().copy(sameFilePolicy = SameFilePolicy.Overwrite).toConfLines()
+        assertTrue(overwrite.contains("auto-file-renaming=false"))
+        assertTrue(overwrite.contains("allow-overwrite=true"))
+
+        val skip = options().copy(sameFilePolicy = SameFilePolicy.Skip).toConfLines()
+        assertTrue(skip.contains("auto-file-renaming=false"))
+        assertTrue(skip.contains("allow-overwrite=false"))
     }
 
     @Test

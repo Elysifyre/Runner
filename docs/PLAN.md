@@ -347,15 +347,20 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
       剪贴板自动预填已移除，改为「用剪贴板链接」按钮（§9.1 第 7 条）
 - [x] 下载前 HEAD 探测（`data/net/LinkProbe`，OkHttp）：显示 `文件名 · 大小 · 是否支持断点`，探测成功且文件名为空时自动填入
       「保存文件名」；`LinkProbeTest`（4 个用例）
-- [ ] 同名文件策略：自动重命名 / 覆盖 / 跳过 / 询问（默认自动重命名）
+- [x] 同名文件策略（`domain/SameFilePolicy`）：自动重命名（默认）/ 覆盖 / 跳过 → aria2 的
+      `auto-file-renaming` + `allow-overwrite`；设置页「下载」分组下拉；「询问」留到后面（需 App 层加任务前检查）
 - 真机验证：分享链接 → 对话框预填 → 探测显示 `probe-demo.bin · 8.0 MB · 支持断点续传` → 高级选项填连接数 4 →
   `aria2.getOption` 里 `split=4`；`DownloadTask` 暴露 `checksum`/`connections` 留到 12.7 详情页一起做
 
 **12.4 WebSocket 事件（§9.8 R1 结论）**
-- [ ] `Aria2EventSocket`：OkHttp WebSocket 连 `ws://127.0.0.1:<port>/jsonrpc`，解析 `aria2.onDownload*` 通知
-- [ ] 忽略无 `method` 的消息（aria2 对 Ping 回 `-32600`）；`pingInterval = 0`
-- [ ] 断线退避重连；每次连上后全量对账（`tellActive/tellWaiting/tellStopped`）
-- [ ] 轮询兜底降频到 10–15 s
+- [x] `Aria2EventSocket`：OkHttp WebSocket 连 `ws://127.0.0.1:<port>/jsonrpc`，解析 `aria2.onDownload*` 通知
+      （`Aria2Events.parse`，`Aria2EventsTest` 4 个用例）
+- [x] 忽略无 `method` 的消息（aria2 对 Ping 回 `-32600`）；OkHttp 不设 pingInterval（默认不发 Ping）
+- [x] 断线退避重连（1 s 起、翻倍、封顶 30 s）；每次连上发 `connected` → 立即全量刷新
+      （`tellActive/tellWaiting/tellStopped` 走 `repository.snapshot()`）
+- [x] 轮询兜底：**空闲 12 s**；有任务运行/等待时仍 **1 s**（aria2 不推送进度，速度/百分比只能轮询）
+- 真机验证：`logcat -s Aria2EventSocket` 看到 `ws connected on port 47791`、`event aria2.onDownloadStart/Complete <gid>`；
+  RPC 加的任务在「已完成」页出现
 
 **12.5 自由下载目录（§9.8 R3 结论）**
 - [ ] 权限引导：检测 `Environment.isExternalStorageManager()`，跳

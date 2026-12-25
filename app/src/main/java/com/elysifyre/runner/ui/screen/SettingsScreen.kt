@@ -22,6 +22,7 @@ import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.Formatters
 import com.elysifyre.runner.domain.ProxyUrl
+import com.elysifyre.runner.domain.SameFilePolicy
 import com.elysifyre.runner.domain.SpeedLimits
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.CouiTopBarStyle
@@ -72,6 +73,7 @@ fun SettingsScreen(
     var seedTimeMinutes by remember { mutableStateOf(manager.seedTimeMinutes) }
     val settings = manager.settings
     var split by remember { mutableStateOf(settings.split) }
+    var sameFilePolicy by remember { mutableStateOf(settings.sameFilePolicy) }
     var maxConnPerServer by remember { mutableStateOf(settings.maxConnectionPerServer) }
     var minSplitMb by remember { mutableStateOf(settings.minSplitSizeMb) }
     var maxTries by remember { mutableStateOf(settings.maxTries) }
@@ -229,6 +231,12 @@ fun SettingsScreen(
     val parallelLabels = remember { PARALLEL_CHOICES.map { it.toString() } }
     val offLabel = stringResource(R.string.settings_option_off)
     val splitLabels = remember { SPLIT_CHOICES.map { it.toString() } }
+    val sameFileLabels =
+        listOf(
+            stringResource(R.string.same_file_rename),
+            stringResource(R.string.same_file_overwrite),
+            stringResource(R.string.same_file_skip),
+        )
     val connPerServerLabels = remember { CONN_PER_SERVER_CHOICES.map { it.toString() } }
     val minSplitLabels = remember { MIN_SPLIT_CHOICES.map { context.getString(R.string.settings_megabytes, it) } }
     val maxTriesLabels =
@@ -345,6 +353,20 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_max_concurrent),
                             summary = stringResource(R.string.settings_max_concurrent_summary),
                             onSelectedIndexChange = { index -> onMaxConcurrentChange(PARALLEL_CHOICES.first + index) },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_same_file),
+                            summary = stringResource(R.string.settings_same_file_summary),
+                            items = sameFileLabels,
+                            selectedIndex = SameFilePolicy.entries.indexOf(sameFilePolicy).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = SameFilePolicy.entries[index]
+                                sameFilePolicy = value
+                                settings.setSameFilePolicy(value)
+                                onEngineSettingsChanged()
+                            },
                         )
                     }
                     item {

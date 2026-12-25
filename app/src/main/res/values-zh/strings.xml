@@ -157,6 +157,11 @@
     <string name="settings_trackers">Tracker</string>
     <string name="settings_trackers_summary">以逗号分隔的 tracker 地址（bt-tracker）；留空使用 aria2 默认</string>
     <string name="settings_option_off">关闭</string>
+<string name="settings_same_file">同名文件已存在时</string>
+<string name="settings_same_file_summary">目标文件已存在时的处理方式（auto-file-renaming / allow-overwrite）</string>
+<string name="same_file_rename">自动重命名新文件</string>
+<string name="same_file_overwrite">覆盖</string>
+<string name="same_file_skip">跳过（任务失败）</string>
 <string name="settings_split">分片连接数</string>
 <string name="settings_split_summary">单个下载最多使用的连接数（split）</string>
 <string name="settings_max_conn_per_server">单服务器最大连接</string>

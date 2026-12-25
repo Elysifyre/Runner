@@ -1,5 +1,7 @@
 package com.elysifyre.runner.data.aria2
 
+import com.elysifyre.runner.domain.SameFilePolicy
+
 /**
  * Settings that become aria2.conf lines and command-line flags.
  *
@@ -38,8 +40,7 @@ data class Aria2Options(
     val acceptGzip: Boolean = false,
     /** Keep aria2's certificate check on unless the user explicitly turns it off. */
     val checkCertificate: Boolean = true,
-    val autoFileRenaming: Boolean = true,
-    val allowOverwrite: Boolean = false,
+    val sameFilePolicy: SameFilePolicy = SameFilePolicy.Rename,
     /** `all-proxy` URL; empty connects directly. */
     val proxy: String = "",
     /** Hosts that bypass the proxy (`no-proxy`), comma separated. */
@@ -98,8 +99,8 @@ data class Aria2Options(
             add("http-accept-gzip=$acceptGzip")
             add("check-certificate=$checkCertificate")
             add("file-allocation=none")
-            add("auto-file-renaming=$autoFileRenaming")
-            add("allow-overwrite=$allowOverwrite")
+            add("auto-file-renaming=${sameFilePolicy.autoFileRenaming}")
+            add("allow-overwrite=${sameFilePolicy.allowOverwrite}")
             add("continue=true")
             add("follow-torrent=false")
             add("follow-metalink=false")

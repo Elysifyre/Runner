@@ -157,6 +157,11 @@
     <string name="settings_trackers">Trackers</string>
     <string name="settings_trackers_summary">Comma-separated tracker URLs (bt-tracker); empty keeps the aria2 defaults</string>
     <string name="settings_option_off">Off</string>
+<string name="settings_same_file">Same file already exists</string>
+<string name="settings_same_file_summary">What aria2 does when the target file is already there (auto-file-renaming / allow-overwrite)</string>
+<string name="same_file_rename">Rename the new file</string>
+<string name="same_file_overwrite">Overwrite</string>
+<string name="same_file_skip">Skip (fail the task)</string>
 <string name="settings_split">Segments per download</string>
 <string name="settings_split_summary">How many connections one download may use (split)</string>
 <string name="settings_max_conn_per_server">Connections per server</string>

@@ -2,6 +2,7 @@ package com.elysifyre.runner.data.aria2
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.elysifyre.runner.domain.SameFilePolicy
 
 /**
  * Persisted aria2 runtime settings: the RPC port, the secret and the last
@@ -91,6 +92,14 @@ class Aria2Settings(
         get() = boolPref(KEY_RPC_LISTEN_ALL, false)
 
     fun setRpcListenAll(value: Boolean) = setBoolPref(KEY_RPC_LISTEN_ALL, value)
+
+    /** What aria2 does when the target file already exists (rename / overwrite / skip). */
+    val sameFilePolicy: SameFilePolicy
+        get() = SameFilePolicy.fromName(prefs.getString(KEY_SAME_FILE_POLICY, null))
+
+    fun setSameFilePolicy(value: SameFilePolicy) {
+        prefs.edit().putString(KEY_SAME_FILE_POLICY, value.name).apply()
+    }
 
     /** `max-connection-per-server`. */
     val maxConnectionPerServer: Int
@@ -262,6 +271,7 @@ class Aria2Settings(
             inputFile = sessionFile,
             caCertificate = caCertificate,
             rpcListenAll = rpcListenAll,
+            sameFilePolicy = sameFilePolicy,
             maxConcurrentDownloads = maxConcurrentDownloads,
             split = split,
             maxConnectionPerServer = maxConnectionPerServer,
@@ -373,6 +383,7 @@ class Aria2Settings(
         const val KEY_SEED_TIME = "seed_time_minutes"
         const val KEY_TRACKERS = "bt_trackers"
         const val KEY_RPC_LISTEN_ALL = "rpc_listen_all"
+        const val KEY_SAME_FILE_POLICY = "same_file_policy"
         const val KEY_SPLIT = "split"
         const val KEY_MAX_CONNECTION_PER_SERVER = "max_connection_per_server"
         const val KEY_MIN_SPLIT_SIZE = "min_split_size_mb"
