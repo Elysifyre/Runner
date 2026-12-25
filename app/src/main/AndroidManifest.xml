@@ -68,6 +68,16 @@
                 <data android:mimeType="application/metalink4+xml" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
+            <!-- runner://add?url=… — the browser extension launches Runner with the link when the app
+                 is not running (docs/PLAN.md §9.4 decision 29); the link only fills the add dialog. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="runner" />
+            </intent-filter>
             <!-- "Open with Runner" for the same two types. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

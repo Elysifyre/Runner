@@ -413,15 +413,21 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
   复制链接、删除）、已完成任务详情页（复制链接、删除）、系统返回键回到列表
 
 **12.8 其它**
-- [ ] 剪贴板按钮（去掉 `AddTaskDialog` 自动预填，改显式「用剪贴板链接」）
-- [ ] BT 进阶：`bt-max-peers`、BT 监听端口、`seed-ratio`、`bt-remove-unselected-file`、
-      磁力先取元数据再选文件（`select-file`）
+- [x] 剪贴板按钮（去掉 `AddTaskDialog` 自动预填，改显式「用剪贴板链接」）—— 12.3 已做
+- [x] BT 进阶四项：`bt-max-peers`、`listen-port`、`seed-ratio`、`bt-remove-unselected-file`
+      （`Aria2Options` + `Aria2Settings` + 设置页「BT」分组 + `Aria2OptionsTest`，12.2/12.4 已做）
+- [ ] 磁力先取元数据再选文件（`select-file`）
 - [ ] 导入/导出：aria2 输入文件、txt 链接列表
 - [ ] 网页链接探测（JSoup）：抓页面链接 → 勾选批量加入
-- [ ] 局域网 RPC：`rpc-listen-all` 开关 + 端口/密钥（默认关，单独勾选）
+- [x] 局域网 RPC 开关：`rpc-listen-all`（默认关，开启时设置页给出警告；`Aria2OptionsTest`，12.4 已做）
+- [ ] 局域网 RPC 连接信息：设置页显示端口 / 密钥 + 复制
 - [ ] Runner Connect 骨架：`GET /api/v1/ping`、`POST /api/v1/tasks`、`GET /api/v1/state`、`POST /api/v1/remote`；
       仅接受扩展 Origin + Bearer token + 仅 `127.0.0.1`；设置页「浏览器插件」连接码
-- [ ] `runner://add` deep link（§9.4 L8）
+- [x] `runner://add?url=…` deep link（§9.4 L8）：`domain/RunnerLinks`（`url` 可重复、percent 解码、
+      `text` 参数按分享文本抽链接、只接受 http/https/ftp/sftp/magnet；`RunnerLinksTest` 5 个用例）+
+      `MainActivity.sharedText` 处理 `ACTION_VIEW` + manifest `scheme=runner` 过滤；链接只预填「添加下载」对话框
+- 真机验证：`am force-stop` 后 `am start -a android.intent.action.VIEW -d 'runner://add?url=https%3A%2F%2Fexample.com%2Fdeeplink'`
+  → 冷启动进「添加下载」对话框并预填 `https://example.com/deeplink`
 - [ ] 版本 `0.8.0`（versionCode 8）+ release notes + tag/Release + 真机文本验证
 
 **验收**：新增单测（options 映射、排序/筛选、重复检测、标签存储、Connect 鉴权）全绿；真机验证 WebSocket 事件、

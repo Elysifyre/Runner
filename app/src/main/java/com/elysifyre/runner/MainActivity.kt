@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.Links
+import com.elysifyre.runner.domain.RunnerLinks
 import com.elysifyre.runner.ui.RunnerApp
 import com.elysifyre.runner.ui.theme.RunnerTheme
 
@@ -54,8 +55,14 @@ class MainActivity : ComponentActivity() {
         sharedStreams(intent).takeIf { it.isNotEmpty() }?.let { sharedFiles.value = it }
     }
 
-    /** The link out of a "Share → Runner" intent, if this intent is one. */
+    /**
+     * The link out of a "Share → Runner" intent, or out of a `runner://add?url=…` deep link
+     * (docs/PLAN.md §9.4 decision 29), if this intent is one.
+     */
     private fun sharedText(intent: Intent?): String? {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            return RunnerLinks.addLinks(intent.data?.toString()).firstOrNull()
+        }
         if (intent?.action != Intent.ACTION_SEND) return null
         if (intent.type?.startsWith("text/") != true) return null
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
