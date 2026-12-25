@@ -98,6 +98,25 @@
     <string name="add_pick_file">Choose .torrent / Metalink file</string>
     <string name="add_file_invalid">Not a .torrent or Metalink file</string>
     <string name="add_failed">Could not add the download</string>
+<string name="add_paste">Paste from clipboard</string>
+<string name="add_probe">Probe link</string>
+<string name="add_probe_running">Probing…</string>
+<string name="add_probe_failed">Could not reach the link</string>
+<string name="add_probe_resumable">resumable</string>
+<string name="add_probe_not_resumable">no resume</string>
+<string name="add_advanced_show">Advanced options</string>
+<string name="add_advanced_hide">Hide advanced options</string>
+<string name="add_out">File name (optional)</string>
+<string name="add_dir">Save folder (optional)</string>
+<string name="add_split">Connections (optional)</string>
+<string name="add_proxy">Proxy (optional)</string>
+<string name="add_user_agent">User-Agent (optional)</string>
+<string name="add_referer">Referer (optional)</string>
+<string name="add_cookie">Cookie (optional)</string>
+<string name="add_header">Extra header, one line (optional)</string>
+<string name="add_http_user">HTTP user (optional)</string>
+<string name="add_http_password">HTTP password (optional)</string>
+<string name="add_checksum">Checksum: sha-256 or md5 hex (optional)</string>
 
     <!-- Settings page -->
     <string name="settings_title">Settings</string>

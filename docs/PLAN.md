@@ -337,11 +337,19 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
       真机验证：新行可见、开关写入 `shared_prefs/aria2.xml` 正常
 
 **12.3 每任务选项**
-- [ ] `AddTaskDialog` 高级区（折叠）：代理、UA、Referer、Cookie、请求头（多行）、认证、校验和（sha256/md5）、
-      保存文件名、连接数、保存目录
-- [ ] `DownloadRepository.add` 支持每任务 options 映射；`DownloadTask` 暴露 `checksum`/`connections`
-- [ ] 下载前 HEAD 探测（OkHttp）：文件名 / 大小 / 是否支持断点，显示在添加对话框
+- [x] 数据层：`domain/TaskOptions`（dir / out / split / max-connection-per-server / proxy / UA / referer / cookie /
+      一行额外 header / HTTP 认证 / checksum）+ `domain/Checksums` 校验 + `DownloadRepository.addUri/addTorrent(options)`
+      + `TaskOptionsTest`（8 个用例）
+      - 约束记录：aria2 RPC 的 options 是 JSON 对象（键唯一），**每任务只能带一行 `header`**（cookie 优先）；
+        多行 header 只在全局设置里支持
+- [x] `AddTaskDialog` 高级选项：11 个字段（保存文件名 / 保存目录 / 连接数 / 代理 / UA / Referer / Cookie /
+      额外请求头（单行）/ HTTP 用户名 / HTTP 密码 / 校验和）放在**独立对话框**里（内联会把按钮挤出屏幕）；
+      剪贴板自动预填已移除，改为「用剪贴板链接」按钮（§9.1 第 7 条）
+- [x] 下载前 HEAD 探测（`data/net/LinkProbe`，OkHttp）：显示 `文件名 · 大小 · 是否支持断点`，探测成功且文件名为空时自动填入
+      「保存文件名」；`LinkProbeTest`（4 个用例）
 - [ ] 同名文件策略：自动重命名 / 覆盖 / 跳过 / 询问（默认自动重命名）
+- 真机验证：分享链接 → 对话框预填 → 探测显示 `probe-demo.bin · 8.0 MB · 支持断点续传` → 高级选项填连接数 4 →
+  `aria2.getOption` 里 `split=4`；`DownloadTask` 暴露 `checksum`/`connections` 留到 12.7 详情页一起做
 
 **12.4 WebSocket 事件（§9.8 R1 结论）**
 - [ ] `Aria2EventSocket`：OkHttp WebSocket 连 `ws://127.0.0.1:<port>/jsonrpc`，解析 `aria2.onDownload*` 通知

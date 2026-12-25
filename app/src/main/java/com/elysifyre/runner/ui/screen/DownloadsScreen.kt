@@ -328,12 +328,12 @@ fun DownloadsScreen(
                     showAddDialog = false
                     prefill = null
                 },
-                onConfirm = { links ->
+                onConfirm = { links, options ->
                     showAddDialog = false
                     prefill = null
                     addWithEngine(links.joinToString(" ")) {
                         // One addUri per link: several URIs in one call are mirrors of one file.
-                        links.forEach { url -> RunnerEngine.repository.addUri(url) }
+                        links.forEach { url -> RunnerEngine.repository.addUri(url, options) }
                     }
                 },
                 prefill = prefill,

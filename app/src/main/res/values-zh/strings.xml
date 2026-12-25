@@ -98,6 +98,25 @@
     <string name="add_pick_file">选择 .torrent / Metalink 文件</string>
     <string name="add_file_invalid">这不是 .torrent 或 Metalink 文件</string>
     <string name="add_failed">无法添加下载</string>
+<string name="add_paste">用剪贴板链接</string>
+<string name="add_probe">探测链接</string>
+<string name="add_probe_running">探测中…</string>
+<string name="add_probe_failed">无法访问该链接</string>
+<string name="add_probe_resumable">支持断点续传</string>
+<string name="add_probe_not_resumable">不支持断点续传</string>
+<string name="add_advanced_show">高级选项</string>
+<string name="add_advanced_hide">收起高级选项</string>
+<string name="add_out">保存文件名（可选）</string>
+<string name="add_dir">保存目录（可选）</string>
+<string name="add_split">连接数（可选）</string>
+<string name="add_proxy">代理（可选）</string>
+<string name="add_user_agent">User-Agent（可选）</string>
+<string name="add_referer">Referer（可选）</string>
+<string name="add_cookie">Cookie（可选）</string>
+<string name="add_header">额外请求头，单行（可选）</string>
+<string name="add_http_user">HTTP 用户名（可选）</string>
+<string name="add_http_password">HTTP 密码（可选）</string>
+<string name="add_checksum">校验和：sha-256 或 md5 十六进制（可选）</string>
 
     <!-- 设置页 -->
     <string name="settings_title">设置</string>

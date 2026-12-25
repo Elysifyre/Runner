@@ -72,4 +72,20 @@ object Checksums {
         hash: String,
         algorithm: String,
     ): String = "$algorithm=${hash.trim().lowercase()}"
+
+    /**
+     * Accepts what a user is likely to paste — a bare hex hash (64 chars = sha-256, 32 = md5) or a
+     * full `algo=hex` value — and returns aria2's form, or "" when the input is blank or unusable.
+     */
+    fun normalize(input: String): String {
+        val value = input.trim()
+        if (value.isEmpty()) return ""
+        if (value.contains('=')) return if (isValid(value)) value.lowercase() else ""
+        val lower = value.lowercase()
+        return when (lower.length) {
+            64 -> "sha-256=$lower"
+            32 -> "md5=$lower"
+            else -> ""
+        }
+    }
 }

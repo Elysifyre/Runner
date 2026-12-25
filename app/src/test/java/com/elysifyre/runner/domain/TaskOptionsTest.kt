@@ -71,4 +71,14 @@ class TaskOptionsTest {
         assertEquals("sha-256=" + "a".repeat(64), Checksums.fromHash("A".repeat(64), "sha-256"))
         assertEquals("md5=" + "0".repeat(32), Checksums.fromHash("  " + "0".repeat(32) + " ", "md5"))
     }
+
+    @Test
+    fun checksumNormalizeAcceptsBareHashesAndFullValues() {
+        assertEquals("sha-256=" + "a".repeat(64), Checksums.normalize("A".repeat(64)))
+        assertEquals("md5=" + "b".repeat(32), Checksums.normalize("b".repeat(32)))
+        assertEquals("sha-256=" + "c".repeat(64), Checksums.normalize("sha-256=" + "C".repeat(64)))
+        assertEquals("", Checksums.normalize(""))
+        assertEquals("", Checksums.normalize("not-a-hash"))
+        assertEquals("", Checksums.normalize("sha-1=" + "d".repeat(40)))
+    }
 }
