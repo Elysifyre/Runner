@@ -3,9 +3,11 @@ package com.elysifyre.runner.ui.screen
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.domain.DownloadDir
 import com.elysifyre.runner.domain.Formatters
 import com.elysifyre.runner.domain.ProxyUrl
 import com.elysifyre.runner.domain.SameFilePolicy
@@ -29,6 +32,7 @@ import com.elysifyre.runner.ui.CouiTopBarStyle
 import com.elysifyre.runner.ui.component.NameDialog
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
+import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
@@ -74,6 +78,22 @@ fun SettingsScreen(
     val settings = manager.settings
     var split by remember { mutableStateOf(settings.split) }
     var sameFilePolicy by remember { mutableStateOf(settings.sameFilePolicy) }
+    var choosingDir by remember { mutableStateOf(false) }
+    var editingCustomDir by remember { mutableStateOf(false) }
+    var dirRevision by remember { mutableStateOf(0) }
+    // "All files access" lives in a system screen, so the state is re-read while the page is up.
+    val allFilesAccess by produceState(initialValue = Environment.isExternalStorageManager()) {
+        while (true) {
+            value = withContext(Dispatchers.IO) { Environment.isExternalStorageManager() }
+            delay(EXEMPT_POLL_MS)
+        }
+    }
+    // What the engine actually writes into: the chosen shared folder once "all files access" is
+    // granted, the app's own folder otherwise.
+    val currentDir =
+        remember(dirRevision, allFilesAccess, downloadDir) {
+            if (allFilesAccess && settings.downloadDir.isNotBlank()) settings.downloadDir else downloadDir
+        }
     var maxConnPerServer by remember { mutableStateOf(settings.maxConnectionPerServer) }
     var minSplitMb by remember { mutableStateOf(settings.minSplitSizeMb) }
     var maxTries by remember { mutableStateOf(settings.maxTries) }
@@ -215,7 +235,6 @@ fun SettingsScreen(
             ?: stringResource(R.string.settings_engine_summary)
     val licenceText = stringResource(R.string.settings_open_source_text)
     val notSet = stringResource(R.string.settings_not_set)
-    val downloadDirInfo = stringResource(R.string.settings_download_dir_info, downloadDir)
     val seedOff = stringResource(R.string.bt_seed_off)
     val seedLabels =
         remember(seedOff, context) {
@@ -300,6 +319,39 @@ fun SettingsScreen(
                     isValid = { value -> isValidField(field, value) },
                 )
             }
+            DownloadDirDialog(
+                show = choosingDir,
+                current = currentDir,
+                onDismiss = { choosingDir = false },
+                onPick = { path ->
+                    choosingDir = false
+                    settings.setDownloadDir(path)
+                    dirRevision++
+                    onEngineSettingsChanged()
+                    if (path.isNotBlank() && !allFilesAccess) requestAllFilesAccess(context)
+                },
+                onCustom = {
+                    choosingDir = false
+                    editingCustomDir = true
+                },
+            )
+            NameDialog(
+                title = stringResource(R.string.settings_download_dir),
+                summary = stringResource(R.string.settings_download_dir_custom_summary),
+                label = stringResource(R.string.settings_download_dir_custom_label),
+                confirmText = stringResource(R.string.common_ok),
+                initialName = if (editingCustomDir) settings.downloadDir else null,
+                onDismiss = { editingCustomDir = false },
+                onConfirm = { value ->
+                    editingCustomDir = false
+                    val path = DownloadDir.normalize(value)
+                    settings.setDownloadDir(path)
+                    dirRevision++
+                    onEngineSettingsChanged()
+                    if (path.isNotBlank() && !allFilesAccess) requestAllFilesAccess(context)
+                },
+                isValid = { value -> value.isBlank() || DownloadDir.isValidPath(value) },
+            )
         },
     ) {
         item(key = "download_category") {
@@ -313,15 +365,20 @@ fun SettingsScreen(
                     item {
                         ArrowPreference(
                             title = stringResource(R.string.settings_download_dir),
-                            summary = downloadDir,
-                            onClick = {
-                                dialog =
-                                    DialogInfo(
-                                        context.getString(R.string.settings_download_dir),
-                                        downloadDirInfo,
-                                    )
-                            },
+                            summary = currentDir,
+                            onClick = { choosingDir = true },
                         )
+                    }
+                    if (!allFilesAccess) {
+                        item {
+                            // Shared-storage folders need "all files access"; without it the engine
+                            // falls back to the app's own folder (docs/PLAN.md §9.8 R3).
+                            ArrowPreference(
+                                title = stringResource(R.string.settings_all_files_access),
+                                summary = stringResource(R.string.settings_all_files_access_summary),
+                                onClick = { requestAllFilesAccess(context) },
+                            )
+                        }
                     }
                     item {
                         SwitchPreference(
@@ -859,6 +916,64 @@ private fun InfoDialog(
                 ),
         )
     }
+}
+
+/**
+ * Lets the user pick the download folder: the app's own folder, a shared-storage preset or a
+ * typed path. Shared folders only take effect once "all files access" is granted.
+ */
+@Composable
+private fun DownloadDirDialog(
+    show: Boolean,
+    current: String,
+    onDismiss: () -> Unit,
+    onPick: (String) -> Unit,
+    onCustom: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverlayDialog(
+        show = show,
+        modifier = modifier,
+        title = stringResource(R.string.settings_download_dir),
+        summary = stringResource(R.string.settings_download_dir_info, current),
+        onDismissRequest = onDismiss,
+    ) {
+        Column {
+            TextButton(
+                text = stringResource(R.string.settings_download_dir_app),
+                onClick = { onPick("") },
+            )
+            DownloadDir.PRESETS.forEach { name ->
+                val path = DownloadDir.presetPath(name)
+                TextButton(text = path, onClick = { onPick(path) })
+            }
+            TextButton(
+                text = stringResource(R.string.settings_download_dir_custom),
+                onClick = onCustom,
+            )
+        }
+        DialogButtonBar(
+            negative =
+                DialogButtonBarAction(
+                    text = stringResource(R.string.common_cancel),
+                    onClick = onDismiss,
+                ),
+            positive = null,
+        )
+    }
+}
+
+/** Opens the system page where Runner can be granted "all files access" (shared download folders). */
+private fun requestAllFilesAccess(context: Context) {
+    val direct =
+        Intent(
+            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.fromParts("package", context.packageName, null),
+        )
+    runCatching { context.startActivity(direct) }
+        .onFailure { Log.w(TAG, "all files access page unavailable", it) }
+        .recoverCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+        .onFailure { Log.w(TAG, "manage all files access page unavailable", it) }
 }
 
 /** How long the engine row waits before asking aria2 for its version again. */

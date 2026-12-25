@@ -93,6 +93,19 @@ class Aria2Settings(
 
     fun setRpcListenAll(value: Boolean) = setBoolPref(KEY_RPC_LISTEN_ALL, value)
 
+    /**
+     * Download folder on shared storage; empty keeps the app's own external folder.
+     *
+     * Only used while "all files access" is granted (docs/PLAN.md §9.8 R3) — the engine falls back
+     * to the app folder otherwise, see `Aria2ProcessManager.downloadDir`.
+     */
+    val downloadDir: String
+        get() = stringPref(KEY_DOWNLOAD_DIR)
+
+    fun setDownloadDir(value: String) {
+        setStringPref(KEY_DOWNLOAD_DIR, value)
+    }
+
     /** What aria2 does when the target file already exists (rename / overwrite / skip). */
     val sameFilePolicy: SameFilePolicy
         get() = SameFilePolicy.fromName(prefs.getString(KEY_SAME_FILE_POLICY, null))
@@ -384,6 +397,7 @@ class Aria2Settings(
         const val KEY_TRACKERS = "bt_trackers"
         const val KEY_RPC_LISTEN_ALL = "rpc_listen_all"
         const val KEY_SAME_FILE_POLICY = "same_file_policy"
+        const val KEY_DOWNLOAD_DIR = "download_dir"
         const val KEY_SPLIT = "split"
         const val KEY_MAX_CONNECTION_PER_SERVER = "max_connection_per_server"
         const val KEY_MIN_SPLIT_SIZE = "min_split_size_mb"

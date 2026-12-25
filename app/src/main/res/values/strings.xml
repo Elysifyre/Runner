@@ -137,7 +137,13 @@
     <string name="settings_notifications_blocked">Notifications are blocked</string>
     <string name="settings_notifications_blocked_summary">Tap to allow them in system settings</string>
     <string name="settings_not_set">Not set</string>
-    <string name="settings_download_dir_info">%1$s\n\nAndroid only lets an app write to its own folder on shared storage, and aria2 needs a real file path (never content://). Finished files can be saved to the public Downloads folder from the Completed page.</string>
+    <string name="settings_download_dir_info">%1$s\n\naria2 needs a real file path (never content://). A folder on shared storage needs "all files access"; without it Runner falls back to its own folder.</string>
+<string name="settings_all_files_access">Grant all files access</string>
+<string name="settings_all_files_access_summary">Needed to download straight into Download / DCIM / Movies; without it Runner writes into its own folder</string>
+<string name="settings_download_dir_app">App\'s own folder (default)</string>
+<string name="settings_download_dir_custom">Custom path…</string>
+<string name="settings_download_dir_custom_label">Path</string>
+<string name="settings_download_dir_custom_summary">An absolute path under /storage/emulated/0, e.g. /storage/emulated/0/Runner</string>
 
     <string name="settings_section_network">Network</string>
     <string name="settings_proxy">Proxy</string>

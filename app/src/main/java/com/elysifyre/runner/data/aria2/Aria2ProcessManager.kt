@@ -70,12 +70,20 @@ class Aria2ProcessManager(
         get() = settings.trackers
         set(value) = settings.setTrackers(value)
 
-    /** Directory aria2 writes into — app-private external storage, a real path. */
+    /**
+     * Directory aria2 writes into: the shared folder the user picked (needs "all files access",
+     * docs/PLAN.md §9.8 R3), otherwise the app's own external folder — both are real paths.
+     */
     val downloadDir: String
         get() {
+            val chosen = settings.downloadDir
+            if (chosen.isNotBlank() && canUseSharedDir()) return chosen
             val ext = appContext.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS)
             return (ext ?: File(appContext.filesDir, "downloads")).path
         }
+
+    /** True when Android lets Runner write anywhere on shared storage ("all files access"). */
+    fun canUseSharedDir(): Boolean = android.os.Environment.isExternalStorageManager()
 
     fun isRunning(): Boolean = process?.let { it.isAlive } ?: false
 

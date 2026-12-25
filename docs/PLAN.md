@@ -363,10 +363,15 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
   RPC 加的任务在「已完成」页出现
 
 **12.5 自由下载目录（§9.8 R3 结论）**
-- [ ] 权限引导：检测 `Environment.isExternalStorageManager()`，跳
-      `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`；无权限回退 app 专属目录并提示
-- [ ] 设置「下载目录」：预设（Download / DCIM / Movies）+ 自定义路径浏览（真实目录，不提供 SAF）
-- [ ] aria2 `--dir` 跟随；改动重启引擎
+- [x] 权限引导：`Environment.isExternalStorageManager()` 轮询检测；未授权时「下载」卡片多出
+      「授予「所有文件访问权限」」行 → `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION`（回退到全局列表页）；
+      未授权时 `downloadDir` 自动回退 app 专属目录
+- [x] 设置「下载目录」：`DownloadDirDialog`（应用专属目录 + 5 个预设 Download/DCIM/Movies/Music/Documents +
+      自定义路径，`DownloadDir.isValidPath` 校验必须 `/storage/emulated/0/…`、无 `..`；不做目录树浏览，不提供 SAF）；
+      `domain/DownloadDir` + `DownloadDirTest`（4 个用例）
+- [x] aria2 `--dir` 跟随（`Aria2ProcessManager.downloadDir` → `settings.options(dir=…)`）；改动调用 `onEngineSettingsChanged()` 重启引擎
+- 真机验证：选 `/storage/emulated/0/Download` → `shared_prefs/aria2.xml` 写入 `download_dir` → 重启后 `files/aria2.conf` 里
+  `dir=/storage/emulated/0/Download`；切回「应用专属目录」后 `download_dir` 清空
 
 **12.6 队列与任务调度**
 - [ ] 队列策略：并发数（已有）+「完成后自动开始下一个」
