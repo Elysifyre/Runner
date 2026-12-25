@@ -28,6 +28,8 @@ data class TaskOptions(
     val httpPassword: String = "",
     /** `checksum` in aria2's `algo=hex` form, e.g. `sha-256=ab12…`; empty skips the check. */
     val checksum: String = "",
+    /** Add the download paused (`pause=true`) — used by "retry later". */
+    val paused: Boolean = false,
 ) {
     /** True when nothing is set — [toAria2Options] then returns an empty map. */
     val isEmpty: Boolean
@@ -50,6 +52,7 @@ data class TaskOptions(
             if (httpUser.isNotBlank()) put("http-user", httpUser.trim())
             if (httpPassword.isNotBlank()) put("http-passwd", httpPassword)
             if (checksum.isNotBlank()) put("checksum", checksum.trim())
+            if (paused) put("pause", "true")
         }
 }
 

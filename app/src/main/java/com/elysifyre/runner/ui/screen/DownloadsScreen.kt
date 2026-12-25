@@ -31,6 +31,7 @@ import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.TaskFilter
+import com.elysifyre.runner.domain.TaskOptions
 import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.ConfirmDialog
@@ -386,6 +387,36 @@ fun DownloadsScreen(
                                 }
                             }
                         },
+                onRetryFewerConnections =
+                    detailTask
+                        ?.takeIf { it.status == DownloadStatus.Error && it.uri.isNotBlank() }
+                        ?.let { task ->
+                            {
+                                detailTarget = null
+                                addWithEngine("fewer connections ${task.gid}") {
+                                    RunnerEngine.repository.retry(
+                                        task,
+                                        TaskOptions(split = 1, maxConnectionPerServer = 1),
+                                    )
+                                }
+                            }
+                        },
+                onRetryLater =
+                    detailTask
+                        ?.takeIf { it.status == DownloadStatus.Error && it.uri.isNotBlank() }
+                        ?.let { task ->
+                            {
+                                detailTarget = null
+                                DownloadService.start(context)
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        if (!RunnerEngine.processManager.start()) return@runCatching
+                                        val gid = RunnerEngine.repository.retry(task, TaskOptions(paused = true))
+                                        DownloadService.scheduleResume(gid, RETRY_LATER_MS)
+                                    }.onFailure { Log.e(TAG, "retry later failed for ${task.gid}", it) }
+                                }
+                            }
+                        },
             )
             TaskSpeedLimitDialog(
                 task = speedLimitTarget,
@@ -519,3 +550,6 @@ fun DownloadsScreen(
 }
 
 private const val TAG = "DownloadsScreen"
+
+/** How long "retry later" keeps a re-added download paused before the service resumes it. */
+private const val RETRY_LATER_MS = 60_000L

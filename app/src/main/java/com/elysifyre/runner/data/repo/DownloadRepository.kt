@@ -138,10 +138,13 @@ class DownloadRepository(
      * original URI is added as a fresh download — otherwise the failed row would stay
      * next to the new one.
      */
-    fun retry(task: DownloadTask): String {
+    fun retry(
+        task: DownloadTask,
+        options: TaskOptions = TaskOptions(),
+    ): String {
         runCatching { client.removeDownloadResult(task.gid) }
             .onFailure { Log.w(TAG, "could not drop the failed record ${task.gid}", it) }
-        return client.addUri(listOf(task.uri))
+        return client.addUri(listOf(task.uri), options.toAria2Options())
     }
 
     fun pause(gid: String) = client.pause(gid)

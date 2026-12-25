@@ -380,7 +380,9 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
       `AutoRetryStateTest` 5 个用例）+ `AppPrefs.autoRetry`（默认开）+ `DownloadService` 轮询钩子 + 设置页开关；
       **发现**：aria2 把连接被拒报成 `errorCode=1`（unknown）→ `DownloadErrors.kindOf(code, message)` 增加消息兜底
       （establish connection / connection refused / name resolution / timed out）
-- [ ] 按错误「换招重试」：少连接数重试 / 换镜像重试 / 稍后重试
+- [x] 按错误「换招重试」（详情对话框里对失败任务显示）：「少连接数重试」= `retry(task, TaskOptions(split=1, maxConnectionPerServer=1))`；
+      「1 分钟后重试」= 以 `pause=true` 重新加入 + `DownloadService.scheduleResume(gid, 60 s)`（服务轮询里 `unpause`）；
+      `TaskOptions.paused` 映射 `pause=true`；「换镜像重试」等 12.8 镜像管理（`changeUri`/多 URI）一起做
 - [x] 重复检测：添加前过滤已在列表里的 URI（运行/等待/已完成/失败），全重复时 Snackbar「已在列表中」
 - [x] 置顶：`DownloadRepository.moveToTop`（`changePosition(gid, 0, "POS_SET")`）+ 详情对话框「置顶」按钮（仅等待队列里非首位的任务）
 - [x] 标签存储：`data/TagStore`（`filesDir/runner-state.json`，原子写，`setTag` / `tagOf` / `prune`）；

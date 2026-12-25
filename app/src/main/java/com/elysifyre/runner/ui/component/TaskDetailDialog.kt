@@ -33,6 +33,8 @@ fun TaskDetailDialog(
     onRename: (() -> Unit)? = null,
     onSpeedLimit: (() -> Unit)? = null,
     onMoveToTop: (() -> Unit)? = null,
+    onRetryFewerConnections: (() -> Unit)? = null,
+    onRetryLater: (() -> Unit)? = null,
 ) {
     OverlayDialog(
         show = task != null,
@@ -76,6 +78,18 @@ fun TaskDetailDialog(
                 TextButton(
                     text = stringResource(R.string.downloads_action_move_top),
                     onClick = pin,
+                )
+            }
+            onRetryFewerConnections?.let { retry ->
+                TextButton(
+                    text = stringResource(R.string.downloads_action_retry_fewer),
+                    onClick = retry,
+                )
+            }
+            onRetryLater?.let { later ->
+                TextButton(
+                    text = stringResource(R.string.downloads_action_retry_later),
+                    onClick = later,
                 )
             }
             DialogButtonBar(

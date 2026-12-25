@@ -101,6 +101,8 @@
 <string name="add_paste">Paste from clipboard</string>
 <string name="add_duplicate">Already in the list</string>
 <string name="downloads_action_move_top">Move to top</string>
+<string name="downloads_action_retry_fewer">Retry with fewer connections</string>
+<string name="downloads_action_retry_later">Retry in 1 minute</string>
 <string name="add_probe">Probe link</string>
 <string name="add_probe_running">Probing…</string>
 <string name="add_probe_failed">Could not reach the link</string>

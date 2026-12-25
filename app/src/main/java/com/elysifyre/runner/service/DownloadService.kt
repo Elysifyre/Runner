@@ -27,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Foreground service that keeps aria2 alive in the background and mirrors its
@@ -145,6 +146,7 @@ class DownloadService : Service() {
                     // wipe the notifications that are on screen — keep them and restart aria2.
                     val alive = runCatching { RunnerEngine.processManager.isRunning() }.getOrDefault(false)
                     if (alive) {
+                        resumeScheduled()
                         val snapshot = runCatching { RunnerEngine.repository.snapshot() }.getOrNull()
                         if (snapshot != null) {
                             autoRetryFailed(snapshot)
@@ -157,6 +159,23 @@ class DownloadService : Service() {
                     delay(POLL_INTERVAL_MS)
                 }
             }
+    }
+
+    /**
+     * Resumes the downloads the user asked to retry later, once their wait is over.
+     *
+     * "Retry later" re-adds the download paused and records the gid in [scheduledResume]; the
+     * poll loop wakes it up here. A gid aria2 no longer knows answers an error, which is ignored.
+     */
+    private fun resumeScheduled() {
+        if (scheduledResume.isEmpty()) return
+        val now = SystemClock.elapsedRealtime()
+        val due = scheduledResume.filterValues { it <= now }.keys.toList()
+        due.forEach { gid ->
+            scheduledResume.remove(gid)
+            runCatching { RunnerEngine.repository.unpause(gid) }
+                .onFailure { Log.w(TAG, "could not resume $gid", it) }
+        }
     }
 
     /**
@@ -481,6 +500,9 @@ class DownloadService : Service() {
         const val ACTION_TASK_REMOVE = "com.elysifyre.runner.action.TASK_REMOVE"
         const val EXTRA_GID = "gid"
 
+        /** gid -> when to resume it (elapsedRealtime), set by "retry later". */
+        private val scheduledResume = ConcurrentHashMap<String, Long>()
+
         private const val CHANNEL_ID = "downloads"
         private const val CHANNEL_TASK_ID = "downloads_tasks"
         private const val CHANNEL_RESULT_ID = "downloads_results"
@@ -500,6 +522,18 @@ class DownloadService : Service() {
         fun start(context: Context) {
             val intent = Intent(context, DownloadService::class.java).setAction(ACTION_START)
             context.startForegroundService(intent)
+        }
+
+        /**
+         * Asks the running service to resume [gid] after [delayMs] — the "retry later" action.
+         *
+         * The UI and the service live in the same process, so a map is all the hand-off needs.
+         */
+        fun scheduleResume(
+            gid: String,
+            delayMs: Long,
+        ) {
+            scheduledResume[gid] = SystemClock.elapsedRealtime() + delayMs
         }
     }
 }

@@ -101,6 +101,8 @@
 <string name="add_paste">用剪贴板链接</string>
 <string name="add_duplicate">已在列表中</string>
 <string name="downloads_action_move_top">置顶</string>
+<string name="downloads_action_retry_fewer">少连接数重试</string>
+<string name="downloads_action_retry_later">1 分钟后重试</string>
 <string name="add_probe">探测链接</string>
 <string name="add_probe_running">探测中…</string>
 <string name="add_probe_failed">无法访问该链接</string>
