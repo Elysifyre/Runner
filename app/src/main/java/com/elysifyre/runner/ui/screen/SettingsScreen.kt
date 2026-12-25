@@ -51,6 +51,8 @@ fun SettingsScreen(
     onSpeedLimitChange: (Int) -> Unit = {},
     maxConcurrent: Int = 3,
     onMaxConcurrentChange: (Int) -> Unit = {},
+    taskNotifications: Boolean = true,
+    onTaskNotificationsChange: (Boolean) -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
 ) {
     var dialog by remember { mutableStateOf<String?>(null) }
@@ -139,6 +141,16 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_max_concurrent),
                             summary = stringResource(R.string.settings_max_concurrent_summary),
                             onSelectedIndexChange = { index -> onMaxConcurrentChange(PARALLEL_CHOICES.first + index) },
+                        )
+                    }
+                    item {
+                        // One notification per download, on top of the summary one. Only finished
+                        // or failed tasks are allowed to make a sound (separate channel).
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_task_notifications),
+                            summary = stringResource(R.string.settings_task_notifications_summary),
+                            checked = taskNotifications,
+                            onCheckedChange = onTaskNotificationsChange,
                         )
                     }
                     item {

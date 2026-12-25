@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.4（已发布）
-> 状态: 阶段 8（v0.4：分享链接接收 + 限速/并行下载数）已完成并在真机验证
+> 版本: v0.5（已发布）
+> 状态: 阶段 9（v0.5：每任务通知 + 引擎自愈 + 错误分类 + 分享种子文件）已完成并在真机验证
 > 最后更新: 2026-12-25
 
 ---
@@ -180,11 +180,11 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
 - git 提交：`649e654`（baseline）、`924a586`（stage 1）、`6710f77`（.gitattributes）
 
 
-### 阶段 2 — aria2 引擎层（进行中：代码已落地，等 CI 产出二进制做端到端验收）
+### 阶段 2 — aria2 引擎层（已完成，真机验证通过）
 - [x] `tools/build-aria2/`：`versions.env`、`build-aria2.sh`（OpenSSL 1.1.1w + aria2 1.37.0，
   per-ABI 独立源码副本）、`README.md`；`.github/workflows/build-aria2.yml`（ubuntu + NDK r27c）
-- [ ] 产出 ABI `libaria2c.so` → `app/src/main/jniLibs/<abi>/libaria2c.so`
-  （**未做**：本机无 `make`，走 GitHub Actions 产出）
+- [x] 产出 ABI `libaria2c.so` → `app/src/main/jniLibs/<abi>/libaria2c.so`
+  （由 `build-aria2` workflow 产出 `arm64-v8a` / `x86_64`，见 `tools/build-aria2/`）
 - [x] `Aria2BinaryProvider`：从 `nativeLibraryDir` 取可执行路径 + `--version` probe
 - [x] `Aria2Options`：生成 `aria2.conf`（`dir`/`enable-rpc`/`rpc-listen-all=false`/`rpc-listen-port`/
   `rpc-secret`/`save-session`/`input-file`/`max-concurrent-downloads`/`split`/`min-split-size`/
@@ -194,7 +194,7 @@ Exception: [Platform.cc:125] errorCode=1 OSSL_PROVIDER_load 'legacy' failed.
   `tellStopped` `pause` `unpause` `remove` `pauseAll` `unpauseAll`），`token:<secret>` 首参数
 - [x] `Aria2Settings`：随机高端口 + 随机 secret，存 SharedPreferences
 - [x] `DownloadRepository`（`snapshot()` 同步合并 active/waiting/stopped + globalStat）
-- [ ] **验收**：真机上用 aria2 完成一个真实 HTTP 下载（`aria2.addUri` → 进度 → 完成），
+- [x] **验收**：真机上用 aria2 完成一个真实 HTTP 下载（`aria2.addUri` → 进度 → 完成），
   并能暂停/恢复/删除；重启 app 后任务还在（session 恢复）
   → **已验收**（aria2c 二进制来自 `build-aria2` workflow，见下方"端到端验收"）
 
@@ -257,8 +257,8 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] 权限声明：`INTERNET`、`ACCESS_NETWORK_STATE`、`FOREGROUND_SERVICE`、
   `FOREGROUND_SERVICE_DATA_SYNC`、`POST_NOTIFICATIONS`
 - [x] `RunnerEngine`：进程/仓库全局单例（Service 与 UI 共享同一个 aria2）
-- [ ] 进程保活：`BOOT_COMPLETED` 可选、电池优化白名单引导（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）
-  → 阶段 5 做
+- [x] 进程保活：`BOOT_COMPLETED` 可选、电池优化白名单引导（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）
+  → v0.3 已做：`BootReceiver` + 设置页「电池优化」行
 - [ ] **验收**：切到后台 10 分钟下载不被杀；通知栏按钮可控；app 被划掉后 aria2 也被正确清理
   → 部分已验证：aria2c 前台服务运行、RPC 通、下载/暂停/继续/删除正常；
     通知栏按钮与"后台 10 分钟不被杀"仍需手动确认
@@ -286,18 +286,18 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [ ] **验收**：暗色/亮色正确；无手写分割线/无硬编码色值；对照 `references/pitfalls.md` 逐条过一遍
   → 已做：`ktlintCheck` 通过、真机无崩溃、`topResumedActivity = MainActivity`
   → 待做：暗色/亮色与各页视觉手工走查（等 aria2c 到位、有任务数据后）
-- [ ] **待做**：`AddTaskDialog` 目前由 `RunnerApp` 持有（在 `Scaffold` 之外），
-  按 skill 规则应放进页面的 `CouiPage(overlays = { … })` 槽；这是下一步要修的（见 §已知问题）
+- [x] `AddTaskDialog` 放在下载页的 `CouiPage(overlays = { … })` 槽里（`1d1e9ec`，原来挂在 `RunnerApp`）
 
 ### 阶段 5 — 打磨与开源（大部分完成）
 - [x] 磁力链：`AddTaskDialog` 接受 `magnet:?` 链接（`aria2.addUri` 原生支持 magnet）
-  - [ ] `.torrent` 文件（`aria2.addTorrent`，base64）→ v0.2
-  - [ ] Metalink → v0.2（`follow-metalink=false` 目前关掉）
-- [x] `AddTaskDialog` 剪贴板预填 + URL scheme 校验（http/https/ftp/sftp/magnet）
+  - [x] `.torrent` 文件（`aria2.addTorrent`，base64）→ v0.2
+  - [x] Metalink → v0.3（`aria2.addMetalink`，文件按内容分类）
+- [x] `AddTaskDialog` 剪贴板预填 + URL scheme 校验（http/https/ftp/sftp/magnet；规则在 `Links.isSupported`）
 - [x] 导出到公共下载目录：`MediaStoreExporter`（MediaStore.Downloads，无需权限），
       已完成页的卡片加「保存到下载目录」按钮
-  - [ ] 文件重命名 / 复制链接 → v0.2
-- [ ] 崩溃恢复、错误态设计（区分网络/磁盘/权限/校验失败）→ 部分：错误显示 `errorMessage`；「重试」未做
+  - [x] 文件重命名 / 复制链接 → v0.2（下载前改名 v0.3）
+- [x] 崩溃恢复、错误态设计（区分网络/磁盘/权限/校验失败）：v0.2 重试 + 显示 `errorMessage`；
+      v0.5 错误分类提示（`DownloadErrors`）+ 引擎崩溃重启（退避）/ RPC 端口占用换端口
 - [x] README（功能、构建、aria2 来源与许可、模块布局、文档索引）
 - [x] `LICENSE`（GPL-3.0-or-later，SPDX 全文）+ `docs/OPEN-SOURCE.md` + `NOTICE`
 - [x] GitHub Actions：`.github/workflows/ci.yml`（`ktlintCheck` + `test` + `:app:assembleDebug` + artifact）
@@ -306,7 +306,7 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] 单元测试：`FormattersTest`、`Aria2OptionsTest`（`testDebugUnitTest` 通过）
 - [x] **验收**：`./gradlew :app:assembleRelease` 成功（含 R8 + lintVital，
       产物 `app/build/outputs/apk/release/app-release-unsigned.apk` 10.98MB）
-- [ ] GitHub 仓库发布（需你推送到 GitHub 并触发 `build-aria2`）
+- [x] GitHub 仓库发布（v0.1.0 → v0.4.0 均已打 tag 并发布 Release；`build-aria2` 由 tag 触发）
 
 **阶段 5 验证记录（2026-12-25，真机 Realme RMX3366 / Android 14）**
 - `ktlintCheck` / `testDebugUnitTest` / `:app:assembleDebug` / `:app:assembleRelease` → 全部 BUILD SUCCESSFUL
@@ -326,7 +326,7 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 4 | 已完成页 `onPause/onResume` 传空函数 | ✅ 已修（`1d1e9ec`）：`DownloadTaskCard` 的 `onPause`/`onResume`/`onExport` 改为可空，按回调与状态决定显示哪些按钮 |
 | 5 | `START_STICKY` 与「用户主动停止」区分 | ✅ 已修（`1d1e9ec`）：`START_NOT_STICKY`；`onDestroy` 停 aria2；`ACTION_STOP` 停服务+引擎；`ACTION_START`/无 action 时启动 aria2 |
 | 6 | 错误任务没有「重试」 | ✅ 已修（v0.2）：`DownloadRepository.retry(task)` = 先 `removeDownloadResult` 丢掉旧的 `error` 记录，再 `addUri` 原始 URI；失败任务现在显示在下载页「失败」分组（`PreferenceCategory`）里，带错误信息 + 重试 / 复制链接 / 删除按钮 |
-| 7 | `.torrent` 文件 / Metalink / 文件重命名 / 复制链接 | 大部分已修（v0.2）：`.torrent`（`aria2.addTorrent` + SAF 选择器，`TorrentFiles` 读字节 → base64，校验 bencode 头 `d`）、复制链接（Downloads/Completed 卡片）、改名（「保存到下载目录」弹 `SaveAsDialog` 可改导出文件名，`MediaStoreExporter.export(context, file, name)`）；**未做**：Metalink（`follow-metalink=false`）、应用内目录文件改名（aria2 按路径跟踪任务，改名会让已完成记录失效，见 §3.4） |
+| 7 | `.torrent` 文件 / Metalink / 文件重命名 / 复制链接 | ✅ 已修（v0.2 + v0.3）：`.torrent`（`aria2.addTorrent` + SAF 选择器，读字节 → base64，校验 bencode 头 `d`）、Metalink（#16）、复制链接（Downloads/Completed 卡片）、改名（v0.2 导出时改名，v0.3 下载前改名，见 §3.4 / §3.5） |
 | 8 | 设置页「引擎」版本号是静态字符串（未查 `aria2.getVersion`） | ✅ 已修（v0.2）：`DownloadRepository.engineVersion()` 走 `aria2.getVersion`，`SettingsScreen` 用 `produceState` 每 2s 重试直到引擎起来，拿不到时回退静态文案 |
 | 9 | 已完成页点「删除」闪退 | ✅ 已修（`9c8da83`）：`aria2.remove` 对 `complete` 任务报 HTTP 400 `Active Download not found for GID#…`，且 `scope.launch` 里没 `runCatching` → FATAL；改用 `aria2.removeDownloadResult`（`Aria2RpcClient.removeDownloadResult` / `DownloadRepository.removeCompleted`），并把所有 RPC 调用包 `runCatching` + `Log.e` |
 | 10 | 已完成页点文件夹图标「没反应」 | ✅ 已修（`9c8da83`）：导出本身成功（文件已出现在 `/sdcard/Download/`），只是没有 UI 反馈；`CompletedScreen` 用 `CouiPage(snackbarHostState = …)` 显示「已将 X 保存到下载目录 / 保存失败」；`MediaStoreExporter` 先 `delete` 同名 Downloads 行再插入，避免重复导出堆出 `name (1).apk` |
@@ -339,6 +339,10 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 17 | 等待/暂停的任务不能改名（v0.2 只做了「导出时改名」） | ✅ 已修（v0.3）：`aria2.changeOption(gid, {out})` + 先把磁盘上的半成品和 `*.aria2` 控制文件一起改名（`DownloadFiles.renamePartial`），这样重命名后继续下载不会从头开始；只对单文件、非种子、waiting/paused 的任务开放 |
 | 18 | 卡片上的信息被截断（完整路径、链接、长错误信息看不到） | ✅ 已修（v0.3）：点卡片打开 `TaskDetailDialog`（状态 / 大小 / 速度 / 连接数 / 文件 / 链接 / 错误），「重命名」入口也在这里（不再占卡片图标位） |
 | 19 | 后台存活：没有电池优化豁免入口，重启后不恢复 | ✅ 已修（v0.3）：设置页「电池优化」调系统豁免弹窗（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，失败回退到设置列表），每 2s 重新读一次状态；`BootReceiver` 收 `BOOT_COMPLETED`，只有 session 非空才起服务 |
+| 22 | 通知只有一条汇总的（v0.3/v0.4 release notes 里的 *Still planned: per-task notifications*） | ✅ 已修（v0.5）：`DownloadService` 给每个在跑的任务一条进度通知（静默通道 `downloads_tasks`，`setOnlyAlertOnce`，进度条），完成/失败时换成一次性提醒（`downloads_results`，`IMPORTANCE_DEFAULT`）；设置页「每任务通知」开关（`AppPrefs`，默认开）；首次启动申请 `POST_NOTIFICATIONS`（Android 13+ 运行时权限，之前在 manifest 里声明了但没申请） |
+| 23 | 引擎挂了不自愈：aria2c 崩溃后任务永远停在原地；随机端口被别的 App 占了就起不来（`ARCHITECTURE.md` §5 写了「自动重启」「换端口重试」，代码里其实没有） | ✅ 已修（v0.5）：`DownloadService` 轮询发现 `isRunning()` 为假 → 重启 aria2（5s 起、失败翻倍、上限 60s；启动后 5s 宽限期内不打扰）；`Aria2ProcessManager.start()` 采集 aria2c 输出，`Aria2StartFailure` 认出 `Address already in use`/`Failed to bind` → `Aria2Settings.regeneratePort()` 换端口重试一次，`RunnerEngine` 同时作废缓存里的 RPC 客户端 |
+| 24 | 失败任务只有 aria2 的英文原文（`errorMessage`），看不出是哪类问题 | ✅ 已修（v0.5）：`DownloadErrors.kindOf(errorCode)` 按 aria2 手册 EXIT STATUS 把失败码分成 网络 / 找不到资源 / 存储 / 服务器 / 文件损坏 五类（未知码不给提示）；卡片与详情对话框显示「分类 · 原文」，文案在 `error_kind_*` 资源里 |
+| 25 | 只能分享链接文本；分享/打开 `.torrent`、Metalink 文件没有入口 | ✅ 已修（v0.5）：manifest 追加 `ACTION_SEND` + `ACTION_VIEW`（`application/x-bittorrent`、`application/metalink4+xml`）；`MainActivity.sharedStream` 取 `EXTRA_STREAM`/`data`，`DownloadsScreen.addPickedFile()` 复用选择器那条读取+添加路径 |
 | 20 | 从浏览器 / 其它 App 分享链接给 Runner 没有入口（只能进 App 手动粘贴） | ✅ 已修（v0.4）：`MainActivity` 加 `ACTION_SEND` + `text/plain` intent-filter、`launchMode=singleTop` + `onNewIntent`；`Links.firstLink` 从分享文本里挑第一个受支持的链接；落在下载页「添加下载」对话框并预填（`AddTaskDialog(prefill = …)`，优先于剪贴板） |
 | 21 | 设置页没有限速 / 并行下载数（v0.3 release notes 里还写着 *Still planned*） | ✅ 已修（v0.4）：两个 `OverlayDropdownPreference`（限速 不限 / 256 KB/s / 512 KB/s / 1 / 2 / 5 MB/s；并行 1–5）；存 prefs 并写进 `aria2.conf`（`max-overall-download-limit` / `max-concurrent-downloads`）；引擎在跑时用 `aria2.changeGlobalOption` 立即生效（`RunnerEngine.setLimits`） |
 
@@ -571,10 +575,84 @@ conf 只在引擎启动时重写，而这次安装之后引擎从没起来过（
 
 ---
 
+## 3.7 v0.5 变更记录（2026-12-25）
+
+**功能（对应 §3.1 #22~#25）**
+
+- **每任务通知**（`DownloadService`）：除了前台服务必须的那条汇总通知（id=1，`downloads`
+  通道），每个「在本次服务生命周期里跑过」的任务有一条进度通知：静默通道 `downloads_tasks`
+  （`IMPORTANCE_LOW`，`setOnlyAlertOnce`，有总长时显示进度条，没有总长时用不确定进度）。
+  任务完成/失败时换成一次性提醒：通道 `downloads_results`（`IMPORTANCE_DEFAULT`），
+  `下载完成 · 大小` / `下载失败 · errorMessage`，`setAutoCancel`。状态机是
+  `shownStates: gid -> 上次显示的状态`：只有从 Running 变成 Complete/Error 才提醒，aria2 不认识的
+  gid 通知随之取消；从 session 恢复出来的暂停任务不会凭空弹通知。通知 id 由
+  `taskIds: gid -> id`（从 2 开始）发一次、复用。
+- **开关与权限**：`AppPrefs`（`runner` prefs）存 `task_notifications`（默认 true），设置页
+  「每任务通知」`SwitchPreference`；`DownloadService` 每次轮询读它，关掉就撤掉所有每任务通知。
+  `RunnerApp` 首次启动检查并申请 `POST_NOTIFICATIONS`（Android 13+ 运行时权限；之前只在
+  manifest 声明、从未申请），打开开关时若仍未授权会再申请一次。
+- **引擎自愈**：`DownloadService` 轮询先看 `processManager.isRunning()`，不在了就
+  `ensureEngineAlive()` —— 5s 起步、失败翻倍、上限 60s 退避；`onStartCommand` 记下
+  `engineStartedAt`，`STARTUP_GRACE_MS = 5s` 内不打扰首次启动。引擎不在时**不**更新通知
+  （否则空 snapshot 会把屏幕上的通知全清掉）。
+- **端口占用换端口**：`Aria2ProcessManager.start()` 分成 `start()`（调度 + 重试）与
+  `startOnce()`；`drainOutput` 把最后 40 行采集进 `recentOutput`，`Aria2StartFailure.isPortConflict`
+  匹配 `Address already in use` / `Failed to bind`；命中就 `Aria2Settings.regeneratePort()`
+  （保证与旧端口不同）→ `onRpcPortChanged()` 让 `RunnerEngine` 丢掉缓存的 `DownloadRepository`
+  → 再 `startOnce()`。
+- **错误分类**：`domain/DownloadErrors.kindOf(errorCode)`（aria2 手册 EXIT STATUS）：
+  2/5/6/19 网络、3/4 找不到资源、9/13~18 存储、8/21~24/29 服务器、10/25~28/32 文件损坏，其余
+  Unknown；`ui/component/ErrorKindHint.kt` 把它映射到 `error_kind_*` 文案，失败卡片与
+  `TaskDetailDialog` 显示「分类 · 原文」；Unknown 只显示原文（不硬凑）。
+- **分享 / 打开种子与 Metalink 文件**：manifest 给 `MainActivity` 追加 `ACTION_SEND` 与
+  `ACTION_VIEW`（`application/x-bittorrent`、`application/metalink4+xml`，不接
+  `application/octet-stream` 以免抢走所有二进制分享）；`MainActivity.sharedStream` 取
+  `EXTRA_STREAM` / `data`，经 `RunnerApp(sharedFile = …)` → `DownloadsScreen(pendingFile = …)`
+  → `addPickedFile(uri)`（选择器那条路径抽出来的公共函数，`PickedFiles.read` → `addTorrent` /
+  `addMetalink`）。
+
+**真机验证（Realme RMX3366 / Android 14，`4165d652`，全部文本方式：uiautomator dump / dumpsys
+notification / RPC / logcat）**
+
+- **权限**：冷启动 → 系统弹「允许“Runner”向你发送通知?」→ 点允许 →
+  `dumpsys package` 里 `POST_NOTIFICATIONS: granted=true`。
+- **每任务通知**：限速 512 KB/s 后经分享入口加 v0.4.0 release APK（17 MB）→ `dumpsys notification`
+  同时有 `id=1 [正在下载 1 个任务] [485.6 KB/s]` 与
+  `id=3 [app-release.apk] [4.7 MB / 16.4 MB · 486.9 KB/s]`；下完后 `id=3` 变成
+  `channel=downloads_results importance=3 [下载完成 · 16.4 MB]`；用 RPC `removeDownloadResult`
+  删掉任务后该通知随之消失。
+- **开关**：设置页关掉「每任务通知」（`runner.xml` → `task_notifications=false`）→ 以 256 KB/s
+  限速再下一个 → 只有汇总通知；打开开关（改回 `true`）→ 3 秒内出现
+  `id=5 [app-release.1.apk] [3.3 MB / 16.4 MB · 248.9 KB/s]`，**未重启服务**。
+  踩坑：一开始以为限速失效（17 MB 4 秒下完），实际是本地已有同名同大小文件，
+  `continue=true` 让 aria2 直接判定完成；换一个未下过的 URL 就正常了。
+- **崩溃自愈**：`run-as … kill -9 <aria2c pid>` → logcat
+  `aria2c exited with code 137` → `aria2 is gone, restarting it (backoff 5000ms)` →
+  `aria2c started: port=46777` → `aria2 is running again`，新进程 pid 换了。
+- **端口占用**：`adb reverse tcp:46777 tcp:18081` 占住设备端口 + 杀 aria2c → aria2 打印
+  `failed to bind TCP port 46777` / `Address already in use` / `Failed to setup RPC server.` →
+  `RPC port 46777 is taken, retrying with a new one` → `aria2c started: port=47791` →
+  `aria2 is running again`；`shared_prefs/aria2.xml` 的 `rpc_port` 变 47791，`files/aria2.conf`
+  重写、限速 `max-overall-download-limit=512K` 仍在。
+- **错误分类**：`errorCode=1`（`SSL/TLS handshake failure`）→ 卡片只显示原文（不硬凑分类）；
+  `errorCode=3`（GitHub raw 上不存在的文件）→ 卡片 `服务器上找不到该文件 · Resource not found`，
+  通知 `下载失败 · Resource not found`。
+- **分享种子文件**：手写 87 B bencode 种子 → `files/hello.torrent` →
+  `am start -a SEND -t application/x-bittorrent --eu android.intent.extra.STREAM file:///data/user/0/com.elysifyre.runner/files/hello.torrent`
+  → 列表出现 `hello 0 B / 5 B`，通知 `id=4 [hello] [0 B / 5 B · 0 B/s]`。
+- 构建：`ktlintCheck testDebugUnitTest :app:assembleDebug` → BUILD SUCCESSFUL；
+  单测 **53** 个：`Aria2OptionsTest` 7、`Aria2RpcClientTest` 9、`Aria2StartFailureTest` 3、
+  `DownloadFilesTest` 5、`PickedFilesTest` 5、`Aria2TaskMapperTest` 3、`DownloadErrorsTest` 6、
+  `FormattersTest` 10、`LinksTest` 4、`ExampleUnitTest` 1。
+
+**已知限制**
+
+- 每任务通知没有单任务操作按钮（暂停/继续只有汇总通知上有「全部暂停/全部开始/停止」）。
+- `DownloadService` 结束时会把每任务通知一起撤掉（用户划掉 App 时不会留下进度通知）。
+- 分享 `.torrent` 只认 `application/x-bittorrent` / `application/metalink4+xml`；某些文件管理器把
+  种子报成 `application/octet-stream`，这类分享不会出现在 Runner 的选择列表里（有意为之）。
 
 ---
-
-## 4. 关键设计约束（不可违反，来自 COUI skill / 实测）
 
 ## 4. 关键设计约束（不可违反，来自 COUI skill / 实测）
 

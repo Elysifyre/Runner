@@ -10,6 +10,11 @@
     <string name="notif_action_pause">全部暂停</string>
     <string name="notif_action_resume">全部开始</string>
     <string name="notif_action_stop">停止</string>
+    <string name="notif_channel_tasks">下载进度</string>
+    <string name="notif_channel_results">下载结果</string>
+    <string name="notif_task_progress">%1$s / %2$s · %3$s</string>
+    <string name="notif_task_complete">下载完成 · %1$s</string>
+    <string name="notif_task_failed">下载失败 · %1$s</string>
 
     <!-- 标签 -->
     <string name="tab_downloads">下载</string>
@@ -39,6 +44,13 @@
     <string name="downloads_action_remove">删除</string>
     <string name="downloads_section_failed">失败</string>
     <string name="downloads_link_copied">已复制链接</string>
+
+    <!-- 失败原因提示（来自 aria2 的 errorCode） -->
+    <string name="error_kind_network">网络问题</string>
+    <string name="error_kind_not_found">服务器上找不到该文件</string>
+    <string name="error_kind_storage">无法写入文件（空间或权限）</string>
+    <string name="error_kind_server">服务器拒绝了请求</string>
+    <string name="error_kind_bad_file">文件损坏或无法解析</string>
 
     <!-- 任务详情 / 重命名 -->
     <string name="detail_title">详情</string>
@@ -92,6 +104,8 @@
     <string name="settings_speed_unlimited">不限</string>
     <string name="settings_max_concurrent">并行下载数</string>
     <string name="settings_max_concurrent_summary">同时下载的任务数量</string>
+    <string name="settings_task_notifications">每任务通知</string>
+    <string name="settings_task_notifications_summary">每个下载任务单独显示一条通知</string>
     <string name="settings_section_about">关于</string>
     <string name="settings_version">版本</string>
     <string name="settings_engine">引擎</string>

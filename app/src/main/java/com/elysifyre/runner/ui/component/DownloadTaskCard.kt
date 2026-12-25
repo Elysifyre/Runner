@@ -158,7 +158,16 @@ private fun statusLine(task: DownloadTask): String =
                 "  ${Formatters.speed(task.downloadSpeed)}"
         DownloadStatus.Waiting -> stringResource(R.string.downloads_status_waiting)
         DownloadStatus.Paused -> stringResource(R.string.downloads_status_paused)
-        DownloadStatus.Error -> task.errorMessage ?: stringResource(R.string.downloads_status_error)
+        DownloadStatus.Error -> {
+            val hint = errorKindHint(task)
+            val message = task.errorMessage
+            when {
+                hint != null && message != null -> "$hint · $message"
+                hint != null -> hint
+                message != null -> message
+                else -> stringResource(R.string.downloads_status_error)
+            }
+        }
         DownloadStatus.Complete ->
             stringResource(R.string.downloads_status_complete) + "  " + Formatters.bytes(task.totalLength)
         DownloadStatus.Removed -> stringResource(R.string.downloads_status_removed)

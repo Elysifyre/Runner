@@ -1,6 +1,12 @@
 package com.elysifyre.runner.ui
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,7 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import com.elysifyre.runner.R
+import com.elysifyre.runner.data.AppPrefs
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.screen.CompletedScreen
@@ -42,11 +50,36 @@ fun RunnerApp(
     onBlurEnabledChange: (Boolean) -> Unit = {},
     sharedUrl: String? = null,
     onSharedUrlHandled: () -> Unit = {},
+    sharedFile: Uri? = null,
+    onSharedFileHandled: () -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(Tab.Downloads) }
     val snapshot by rememberDownloadSnapshot()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val prefs = remember(context) { AppPrefs(context) }
+    var taskNotifications by remember { mutableStateOf(prefs.taskNotifications) }
+
+    // Android 13+ asks before Runner can show anything in the notification drawer — the
+    // per-task notifications included. Asking on first launch means a download started later
+    // already has its notifications allowed.
+    val notificationPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (!notificationsGranted(context)) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /** Persists the switch; turning it on asks for the permission again if it is still missing. */
+    fun updateTaskNotifications(enabled: Boolean) {
+        taskNotifications = enabled
+        prefs.taskNotifications = enabled
+        if (enabled && !notificationsGranted(context)) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     // aria2 only lives while the service does, so a cold start would show an empty list
     // even when the session file still holds unfinished downloads. Bring the service back
@@ -62,10 +95,10 @@ fun RunnerApp(
         if (restore) DownloadService.start(context)
     }
 
-    // A link shared into Runner from another app lands on the Downloads page, where the
-    // add dialog opens with it filled in.
-    LaunchedEffect(sharedUrl) {
-        if (sharedUrl != null) tab = Tab.Downloads
+    // A link (or a .torrent / Metalink file) shared into Runner from another app lands on the
+    // Downloads page, where the add dialog opens with it filled in or the file is queued.
+    LaunchedEffect(sharedUrl, sharedFile) {
+        if (sharedUrl != null || sharedFile != null) tab = Tab.Downloads
     }
 
     var speedLimitKb by remember { mutableStateOf(RunnerEngine.processManager.maxDownloadLimitKb) }
@@ -115,6 +148,8 @@ fun RunnerApp(
                     bottomBar = bottomBar,
                     pendingUrl = sharedUrl,
                     onPendingUrlHandled = onSharedUrlHandled,
+                    pendingFile = sharedFile,
+                    onPendingFileHandled = onSharedFileHandled,
                 )
             Tab.Completed ->
                 CompletedScreen(
@@ -130,6 +165,8 @@ fun RunnerApp(
                     onSpeedLimitChange = { kb -> updateLimits(speedKb = kb) },
                     maxConcurrent = maxConcurrent,
                     onMaxConcurrentChange = { count -> updateLimits(parallel = count) },
+                    taskNotifications = taskNotifications,
+                    onTaskNotificationsChange = { enabled -> updateTaskNotifications(enabled) },
                     bottomBar = bottomBar,
                 )
         }
@@ -137,3 +174,8 @@ fun RunnerApp(
 }
 
 private const val TAG = "RunnerApp"
+
+/** True when Runner may post notifications: Android 13+ needs the runtime permission. */
+private fun notificationsGranted(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED

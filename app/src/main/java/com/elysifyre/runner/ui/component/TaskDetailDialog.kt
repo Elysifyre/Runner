@@ -57,7 +57,17 @@ fun TaskDetailDialog(
                 if (task.uri.isNotBlank()) {
                     DetailRow(stringResource(R.string.detail_uri), task.uri)
                 }
-                task.errorMessage?.let { DetailRow(stringResource(R.string.detail_error), it) }
+                if (task.status == DownloadStatus.Error) {
+                    val hint = errorKindHint(task)
+                    val message = task.errorMessage
+                    val errorText =
+                        if (hint != null && message != null) {
+                            "$hint · $message"
+                        } else {
+                            hint ?: message ?: stringResource(R.string.downloads_status_error)
+                        }
+                    DetailRow(stringResource(R.string.detail_error), errorText)
+                }
             }
             DialogButtonBar(
                 negative = null,

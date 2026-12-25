@@ -27,7 +27,10 @@ object RunnerEngine {
     val processManager: Aria2ProcessManager
         get() =
             processCache ?: synchronized(this) {
-                processCache ?: Aria2ProcessManager(requireContext()).also { processCache = it }
+                processCache ?: Aria2ProcessManager(requireContext()) {
+                    // aria2 moved to a new RPC port, so the cached client points at a dead one.
+                    repositoryCache = null
+                }.also { processCache = it }
             }
 
     val repository: DownloadRepository

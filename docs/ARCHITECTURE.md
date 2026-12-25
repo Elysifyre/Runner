@@ -1,6 +1,6 @@
 # Runner — 架构
 
-> 状态: 阶段 1 施工中
+> 状态: 与 v0.5 代码同步（阶段 9）
 > 最后更新: 2026-12-25
 
 ## 1. 全景
@@ -68,15 +68,15 @@ RunnerApp
 - 颜色只用 `COUITheme.colorScheme.*`，文字只用 `COUITheme.textStyles.*`
 - `Overlay*` 必须在 `Scaffold` 内；列表弹层与按钮同 `Box`
 - 不手画分割线，交给 `CardListGroup`
-- 文案进 `composeResources/values{,-zh}/`
+- 文案进 Android res（`values/strings.xml` + `values-zh/strings.xml`，Runner 是 Android-only 项目，理由见 `docs/PLAN.md` §3.1）
 
 ## 5. 关键路径与失败模式
 
 | 场景 | 处理 |
 | --- | --- |
 | aria2c 启动失败 | `Aria2ProcessManager` 捕获 stderr → 上报 UI（错误态） |
-| aria2c 崩溃 | 健康检查（`aria2.getVersion`）失败 → 自动重启（带退避） |
-| RPC 端口占用 | 随机高端口；占用则换端口重试 |
+| aria2c 崩溃 | `DownloadService` 轮询发现 `isRunning()` 为假 → 重启 aria2，退避 5 s 起、翻倍、上限 60 s |
+| RPC 端口占用 | 随机高端口；`start()` 从 aria2c 输出认出 `Address already in use` / `Failed to bind` → 换端口重试一次（`Aria2Settings.regeneratePort()`），缓存的 RPC 客户端作废 |
 | app 被划掉 | 前台服务 `onDestroy` 停 aria2；下次启动重新读 session |
 | 后台被杀 | 前台服务 + 通知；电池优化白名单引导 |
 | 磁盘满/权限不足 | aria2 的 `error` 状态透传到 UI（区分网络/磁盘/权限） |

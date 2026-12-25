@@ -1,5 +1,6 @@
 package com.elysifyre.runner.ui.screen
 
+import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -60,6 +61,8 @@ fun DownloadsScreen(
     bottomBar: @Composable () -> Unit = {},
     pendingUrl: String? = null,
     onPendingUrlHandled: () -> Unit = {},
+    pendingFile: Uri? = null,
+    onPendingFileHandled: () -> Unit = {},
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
@@ -109,6 +112,29 @@ fun DownloadsScreen(
     }
 
     /**
+     * Adds a `.torrent` / Metalink from a `content://` Uri.
+     *
+     * Both the file picker and a file shared in from another app hand out a content Uri, and
+     * aria2 only takes the file's bytes over RPC, so read, classify and encode them first.
+     */
+    fun addPickedFile(uri: Uri) {
+        scope.launch {
+            val picked = withContext(Dispatchers.IO) { PickedFiles.read(context, uri) }
+            if (picked == null) {
+                Log.e(TAG, "not a .torrent or Metalink: $uri")
+                snackbarHostState.showSnackbar(context.getString(R.string.add_file_invalid))
+            } else {
+                addWithEngine("picked $uri") {
+                    when (picked.kind) {
+                        PickedFileKind.Torrent -> RunnerEngine.repository.addTorrent(picked.base64)
+                        PickedFileKind.Metalink -> RunnerEngine.repository.addMetalink(picked.base64)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Only a waiting/paused single-file download can be renamed: a torrent's names come from
      * the torrent, and aria2 restarts an active download when one of its options changes.
      */
@@ -135,6 +161,13 @@ fun DownloadsScreen(
                 }
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    // A .torrent / Metalink file shared into Runner from another app: queue it straight away.
+    LaunchedEffect(pendingFile) {
+        val uri = pendingFile ?: return@LaunchedEffect
+        onPendingFileHandled()
+        addPickedFile(uri)
     }
 
     // The dialog follows the task: aria2 is polled every second, so the numbers in it stay live.
@@ -203,22 +236,7 @@ fun DownloadsScreen(
                 prefill = prefill,
                 onFilePicked = { uri ->
                     showAddDialog = false
-                    // The picker hands out a content:// Uri and aria2 needs the file's bytes,
-                    // so read, classify and encode them first.
-                    scope.launch {
-                        val picked = withContext(Dispatchers.IO) { PickedFiles.read(context, uri) }
-                        if (picked == null) {
-                            Log.e(TAG, "not a .torrent or Metalink: $uri")
-                            snackbarHostState.showSnackbar(context.getString(R.string.add_file_invalid))
-                        } else {
-                            addWithEngine("picked $uri") {
-                                when (picked.kind) {
-                                    PickedFileKind.Torrent -> RunnerEngine.repository.addTorrent(picked.base64)
-                                    PickedFileKind.Metalink -> RunnerEngine.repository.addMetalink(picked.base64)
-                                }
-                            }
-                        }
-                    }
+                    addPickedFile(uri)
                 },
             )
             TaskDetailDialog(

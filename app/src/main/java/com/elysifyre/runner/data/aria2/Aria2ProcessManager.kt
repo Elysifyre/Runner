@@ -13,12 +13,17 @@ import java.util.concurrent.TimeUnit
  */
 class Aria2ProcessManager(
     context: Context,
+    /** Called when the RPC port was replaced, so cached RPC clients get rebuilt. */
+    private val onRpcPortChanged: () -> Unit = {},
 ) {
     private val appContext = context.applicationContext
     private val binary = Aria2BinaryProvider(appContext)
     private val settings = Aria2Settings(appContext)
 
     private var process: Process? = null
+
+    /** The last lines aria2c printed; a failed start is diagnosed from them. */
+    private val recentOutput = ArrayDeque<String>()
 
     val rpcPort: Int get() = settings.rpcPort
     val rpcSecret: String get() = settings.rpcSecret
@@ -61,6 +66,19 @@ class Aria2ProcessManager(
     @Synchronized
     fun start(): Boolean {
         if (isRunning()) return true
+        if (startOnce()) return true
+        // aria2 died before its RPC came up. A port another app grabbed since it was picked is
+        // the one cause a new port fixes; anything else fails the same way and is reported as is.
+        if (!Aria2StartFailure.isPortConflict(recentLines())) return false
+        Log.w(TAG, "RPC port ${settings.rpcPort} is taken, retrying with a new one")
+        settings.regeneratePort()
+        onRpcPortChanged()
+        return startOnce()
+    }
+
+    /** One attempt: write aria2.conf, spawn aria2c, wait for `aria2.getVersion` to answer. */
+    private fun startOnce(): Boolean {
+        synchronized(recentOutput) { recentOutput.clear() }
         val exe =
             binary.binaryFile() ?: run {
                 Log.e(TAG, "aria2c binary not found in nativeLibraryDir")
@@ -108,12 +126,25 @@ class Aria2ProcessManager(
         Thread({
             runCatching {
                 p.inputStream.bufferedReader().useLines { lines ->
-                    lines.forEach { Log.i(TAG, "aria2c: $it") }
+                    lines.forEach { line ->
+                        Log.i(TAG, "aria2c: $line")
+                        note(line)
+                    }
                 }
             }.onFailure { Log.w(TAG, "aria2c output reader stopped", it) }
             runCatching { Log.i(TAG, "aria2c exited with code ${p.exitValue()}") }
         }, "aria2-out").start()
     }
+
+    /** Keeps the tail of aria2c's output for [Aria2StartFailure]. */
+    private fun note(line: String) {
+        synchronized(recentOutput) {
+            if (recentOutput.size >= RECENT_LINES) recentOutput.removeFirst()
+            recentOutput.addLast(line)
+        }
+    }
+
+    private fun recentLines(): List<String> = synchronized(recentOutput) { recentOutput.toList() }
 
     /**
      * Stops aria2c. aria2 writes its session file on exit; we then give it a
@@ -160,5 +191,8 @@ class Aria2ProcessManager(
 
     private companion object {
         const val TAG = "Aria2Process"
+
+        /** How many lines of aria2c output are kept to diagnose a failed start. */
+        const val RECENT_LINES = 40
     }
 }

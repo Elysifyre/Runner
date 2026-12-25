@@ -38,12 +38,24 @@ class Aria2Settings(
 
     fun sessionFile(dir: String): String = "$dir/aria2.session"
 
-    private fun newPort(): Int {
-        // High, ephemeral-range port. Kept stable after the first pick.
-        val port = (41000..49000).random()
+    /**
+     * Picks a different RPC port and keeps it from then on.
+     *
+     * Used when aria2 could not bind the port it had — another app took it after it was first
+     * chosen — so the engine can come back with a port nothing else is sitting on.
+     */
+    fun regeneratePort(): Int {
+        val old = prefs.getInt(KEY_PORT, 0)
+        var port = newPortValue()
+        while (port == old) port = newPortValue()
         prefs.edit().putInt(KEY_PORT, port).apply()
         return port
     }
+
+    private fun newPort(): Int = regeneratePort()
+
+    /** High, ephemeral-range port; random so two Runner installs do not collide. */
+    private fun newPortValue(): Int = (41000..49000).random()
 
     private fun newSecret(): String {
         val secret = (1..32).map { (('a'..'z') + ('A'..'Z') + ('0'..'9')).random() }.joinToString("")

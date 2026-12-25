@@ -1,6 +1,7 @@
 package com.elysifyre.runner
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -20,11 +21,15 @@ class MainActivity : ComponentActivity() {
     /** A link another app shared into Runner; cleared once the add dialog has taken it. */
     private val sharedUrl = mutableStateOf<String?>(null)
 
+    /** A .torrent / Metalink file another app shared or opened with Runner; cleared once queued. */
+    private val sharedFile = mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         RunnerEngine.init(applicationContext)
         sharedUrl.value = sharedText(intent)
+        sharedFile.value = sharedStream(intent)
         setContent {
             var blurEnabled by rememberSaveable { mutableStateOf(true) }
             RunnerTheme(blurEnabled = blurEnabled) {
@@ -34,6 +39,8 @@ class MainActivity : ComponentActivity() {
                     onBlurEnabledChange = { blurEnabled = it },
                     sharedUrl = sharedUrl.value,
                     onSharedUrlHandled = { sharedUrl.value = null },
+                    sharedFile = sharedFile.value,
+                    onSharedFileHandled = { sharedFile.value = null },
                 )
             }
         }
@@ -44,6 +51,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         sharedText(intent)?.let { sharedUrl.value = it }
+        sharedStream(intent)?.let { sharedFile.value = it }
     }
 
     /** The link out of a "Share → Runner" intent, if this intent is one. */
@@ -53,4 +61,15 @@ class MainActivity : ComponentActivity() {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
         return if (text.isEmpty()) null else Links.firstLink(text)
     }
+
+    /**
+     * The file out of a "Share → Runner" or "Open with Runner" intent, if this intent is one.
+     * Only the two types the manifest claims get here; a link share carries no stream.
+     */
+    private fun sharedStream(intent: Intent?): Uri? =
+        when (intent?.action) {
+            Intent.ACTION_SEND -> intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            Intent.ACTION_VIEW -> intent.data
+            else -> null
+        }
 }
