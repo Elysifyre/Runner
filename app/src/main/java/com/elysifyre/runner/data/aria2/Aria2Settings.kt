@@ -106,6 +106,17 @@ class Aria2Settings(
         setStringPref(KEY_DOWNLOAD_DIR, value)
     }
 
+    /**
+     * True when aria2 runs one download at a time and starts the next one on completion.
+     *
+     * aria2 already starts the next waiting download when a slot frees up; this just caps the
+     * slots at one (docs/PLAN.md stage 12.6).
+     */
+    val sequentialQueue: Boolean
+        get() = boolPref(KEY_SEQUENTIAL_QUEUE, false)
+
+    fun setSequentialQueue(value: Boolean) = setBoolPref(KEY_SEQUENTIAL_QUEUE, value)
+
     /** What aria2 does when the target file already exists (rename / overwrite / skip). */
     val sameFilePolicy: SameFilePolicy
         get() = SameFilePolicy.fromName(prefs.getString(KEY_SAME_FILE_POLICY, null))
@@ -285,7 +296,7 @@ class Aria2Settings(
             caCertificate = caCertificate,
             rpcListenAll = rpcListenAll,
             sameFilePolicy = sameFilePolicy,
-            maxConcurrentDownloads = maxConcurrentDownloads,
+            maxConcurrentDownloads = if (sequentialQueue) 1 else maxConcurrentDownloads,
             split = split,
             maxConnectionPerServer = maxConnectionPerServer,
             minSplitSizeMb = minSplitSizeMb,
@@ -398,6 +409,7 @@ class Aria2Settings(
         const val KEY_RPC_LISTEN_ALL = "rpc_listen_all"
         const val KEY_SAME_FILE_POLICY = "same_file_policy"
         const val KEY_DOWNLOAD_DIR = "download_dir"
+        const val KEY_SEQUENTIAL_QUEUE = "sequential_queue"
         const val KEY_SPLIT = "split"
         const val KEY_MAX_CONNECTION_PER_SERVER = "max_connection_per_server"
         const val KEY_MIN_SPLIT_SIZE = "min_split_size_mb"

@@ -331,9 +331,19 @@ fun DownloadsScreen(
                 onConfirm = { links, options ->
                     showAddDialog = false
                     prefill = null
-                    addWithEngine(links.joinToString(" ")) {
-                        // One addUri per link: several URIs in one call are mirrors of one file.
-                        links.forEach { url -> RunnerEngine.repository.addUri(url, options) }
+                    // A link that is already in the list (running, waiting, finished or failed) is
+                    // skipped instead of being added twice.
+                    val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
+                    val fresh = links.filterNot { it in known }
+                    if (fresh.isEmpty()) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
+                        }
+                    } else {
+                        addWithEngine(fresh.joinToString(" ")) {
+                            // One addUri per link: several URIs in one call are mirrors of one file.
+                            fresh.forEach { url -> RunnerEngine.repository.addUri(url, options) }
+                        }
                     }
                 },
                 prefill = prefill,
@@ -362,6 +372,18 @@ fun DownloadsScreen(
                             {
                                 detailTarget = null
                                 speedLimitTarget = task
+                            }
+                        },
+                onMoveToTop =
+                    detailTask
+                        ?.takeIf { task -> snapshot.waiting.indexOfFirst { it.gid == task.gid } > 0 }
+                        ?.let { task ->
+                            {
+                                detailTarget = null
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching { RunnerEngine.repository.moveToTop(task.gid) }
+                                        .onFailure { Log.e(TAG, "moveToTop failed for ${task.gid}", it) }
+                                }
                             }
                         },
             )

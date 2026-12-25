@@ -99,6 +99,8 @@
     <string name="add_file_invalid">Not a .torrent or Metalink file</string>
     <string name="add_failed">Could not add the download</string>
 <string name="add_paste">Paste from clipboard</string>
+<string name="add_duplicate">Already in the list</string>
+<string name="downloads_action_move_top">Move to top</string>
 <string name="add_probe">Probe link</string>
 <string name="add_probe_running">Probing…</string>
 <string name="add_probe_failed">Could not reach the link</string>
@@ -163,6 +165,10 @@
     <string name="settings_trackers">Trackers</string>
     <string name="settings_trackers_summary">Comma-separated tracker URLs (bt-tracker); empty keeps the aria2 defaults</string>
     <string name="settings_option_off">Off</string>
+<string name="settings_sequential_queue">One download at a time</string>
+<string name="settings_sequential_queue_summary">aria2 starts the next download when the current one finishes; off runs \"parallel downloads\" at once</string>
+<string name="settings_auto_retry">Retry network failures</string>
+<string name="settings_auto_retry_summary">Retries a network error up to 3 times (5 s, 15 s, 60 s apart); other errors wait for you</string>
 <string name="settings_same_file">Same file already exists</string>
 <string name="settings_same_file_summary">What aria2 does when the target file is already there (auto-file-renaming / allow-overwrite)</string>
 <string name="same_file_rename">Rename the new file</string>

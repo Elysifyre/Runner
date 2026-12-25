@@ -60,6 +60,7 @@ fun RunnerApp(
 
     val prefs = remember(context) { AppPrefs(context) }
     var taskNotifications by remember { mutableStateOf(prefs.taskNotifications) }
+    var autoRetry by remember { mutableStateOf(prefs.autoRetry) }
 
     // Android 13+ asks before Runner can show anything in the notification drawer — the
     // per-task notifications included. Asking on first launch means a download started later
@@ -167,6 +168,11 @@ fun RunnerApp(
                     onMaxConcurrentChange = { count -> updateLimits(parallel = count) },
                     taskNotifications = taskNotifications,
                     onTaskNotificationsChange = { enabled -> updateTaskNotifications(enabled) },
+                    autoRetry = autoRetry,
+                    onAutoRetryChange = { enabled ->
+                        autoRetry = enabled
+                        prefs.autoRetry = enabled
+                    },
                     onEngineSettingsChanged = {
                         scope.launch(Dispatchers.IO) {
                             runCatching { RunnerEngine.restartEngine() }

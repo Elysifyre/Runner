@@ -12,6 +12,7 @@ import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.Formatters
 import io.github.suqi8.coui.kmp.basic.Text
+import io.github.suqi8.coui.kmp.basic.TextButton
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
@@ -31,6 +32,7 @@ fun TaskDetailDialog(
     modifier: Modifier = Modifier,
     onRename: (() -> Unit)? = null,
     onSpeedLimit: (() -> Unit)? = null,
+    onMoveToTop: (() -> Unit)? = null,
 ) {
     OverlayDialog(
         show = task != null,
@@ -69,6 +71,12 @@ fun TaskDetailDialog(
                         }
                     DetailRow(stringResource(R.string.detail_error), errorText)
                 }
+            }
+            onMoveToTop?.let { pin ->
+                TextButton(
+                    text = stringResource(R.string.downloads_action_move_top),
+                    onClick = pin,
+                )
             }
             DialogButtonBar(
                 negative =

@@ -201,6 +201,9 @@ class DownloadRepository(
         delta: Int,
     ): Int = client.changePosition(gid, delta, "POS_CUR")
 
+    /** Moves a waiting download to the front of the queue (`aria2.changePosition` `POS_SET` 0). */
+    fun moveToTop(gid: String): Int = client.changePosition(gid, 0, "POS_SET")
+
     /**
      * Caps one download on top of the global cap (`aria2.changeOption` `max-download-limit`).
      * 0 removes the per-task cap — aria2 spells that as `0`.

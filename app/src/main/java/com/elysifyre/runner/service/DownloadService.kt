@@ -15,6 +15,7 @@ import com.elysifyre.runner.MainActivity
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.AppPrefs
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.domain.AutoRetryState
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
@@ -57,6 +58,9 @@ class DownloadService : Service() {
 
     /** What the summary notification last said; a poll that changes nothing leaves it alone. */
     private var summarySignature: String? = null
+
+    /** Auto-retry bookkeeping for network failures (docs/PLAN.md §9.3 decision 20). */
+    private val retryState = AutoRetryState()
 
     /** Where the engine restart backoff currently is, and when the last start was asked for. */
     private var restartBackoffMs = RESTART_MIN_MS
@@ -143,6 +147,7 @@ class DownloadService : Service() {
                     if (alive) {
                         val snapshot = runCatching { RunnerEngine.repository.snapshot() }.getOrNull()
                         if (snapshot != null) {
+                            autoRetryFailed(snapshot)
                             updateSummary(snapshot)
                             updateTaskNotifications(snapshot)
                         }
@@ -152,6 +157,23 @@ class DownloadService : Service() {
                     delay(POLL_INTERVAL_MS)
                 }
             }
+    }
+
+    /**
+     * Retries a network failure automatically, up to three times with a growing wait.
+     *
+     * A retry drops the failed record and adds the URI again, so the task comes back with a new
+     * gid. A finished download clears its counter so a later failure starts from zero.
+     */
+    private fun autoRetryFailed(snapshot: DownloadSnapshot) {
+        if (prefs?.autoRetry != true) return
+        snapshot.completed.forEach { retryState.clear(it.uri) }
+        val now = SystemClock.elapsedRealtime()
+        val task = retryState.due(snapshot.failed, now) ?: return
+        retryState.recordRetry(task, now)
+        Log.i(TAG, "auto-retry ${task.gid} (attempt ${retryState.attemptsFor(task.uri)})")
+        runCatching { RunnerEngine.repository.retry(task) }
+            .onFailure { Log.w(TAG, "auto-retry failed for ${task.gid}", it) }
     }
 
     private fun updateSummary(snapshot: DownloadSnapshot) {

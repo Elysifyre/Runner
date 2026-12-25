@@ -26,8 +26,26 @@ object DownloadErrors {
     /** The downloaded bytes or the description file cannot be used as they are. */
     private val BAD_FILE = setOf(10, 25, 26, 27, 28, 32)
 
-    /** The kind for aria2's `errorCode` string; [DownloadErrorKind.Unknown] when absent or odd. */
-    fun kindOf(errorCode: String?): DownloadErrorKind {
+    /**
+     * The kind for aria2's `errorCode` string; [DownloadErrorKind.Unknown] when absent or odd.
+     *
+     * aria2 reports a refused connection as `errorCode=1` ("unknown error"), so [errorMessage]
+     * is consulted as a fallback: a message that names a connection problem is a network error
+     * even when the code says nothing.
+     */
+    fun kindOf(
+        errorCode: String?,
+        errorMessage: String? = null,
+    ): DownloadErrorKind {
+        val byCode = kindOfCode(errorCode)
+        if (byCode != DownloadErrorKind.Unknown) return byCode
+        val message = errorMessage.orEmpty()
+        if (NETWORK_HINTS.any { message.contains(it, ignoreCase = true) }) return DownloadErrorKind.Network
+        return DownloadErrorKind.Unknown
+    }
+
+    /** The kind for the code alone. */
+    private fun kindOfCode(errorCode: String?): DownloadErrorKind {
         val code = errorCode?.trim()?.toIntOrNull() ?: return DownloadErrorKind.Unknown
         return when (code) {
             in NETWORK -> DownloadErrorKind.Network
@@ -38,4 +56,7 @@ object DownloadErrors {
             else -> DownloadErrorKind.Unknown
         }
     }
+
+    /** Phrases aria2 uses when the connection itself failed (errorCode=1 cases included). */
+    private val NETWORK_HINTS = listOf("establish connection", "connection refused", "name resolution", "timed out")
 }

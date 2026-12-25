@@ -374,12 +374,18 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
   `dir=/storage/emulated/0/Download`；切回「应用专属目录」后 `download_dir` 清空
 
 **12.6 队列与任务调度**
-- [ ] 队列策略：并发数（已有）+「完成后自动开始下一个」
-- [ ] 失败自动重试（App 层 3 次、指数退避，仅网络类错误）
+- [x] 队列策略：并发数（已有）+「顺序下载（一次一个）」（`Aria2Settings.sequentialQueue` → `max-concurrent-downloads=1`；
+      aria2 本身在槽位空出时会自动开始下一个）
+- [x] 失败自动重试：`domain/AutoRetryState`（按 URI 计数，最多 3 次，间隔 5 s / 15 s / 60 s，仅网络类；
+      `AutoRetryStateTest` 5 个用例）+ `AppPrefs.autoRetry`（默认开）+ `DownloadService` 轮询钩子 + 设置页开关；
+      **发现**：aria2 把连接被拒报成 `errorCode=1`（unknown）→ `DownloadErrors.kindOf(code, message)` 增加消息兜底
+      （establish connection / connection refused / name resolution / timed out）
 - [ ] 按错误「换招重试」：少连接数重试 / 换镜像重试 / 稍后重试
-- [ ] 重复检测：同 URL / 同磁力 infoHash → 提示并跳转
-- [ ] 置顶（`changePosition`）
-- [ ] 标签 / 自定义分组（gid→tag 映射存 `filesDir/runner-state.json`，随任务清理）
+- [x] 重复检测：添加前过滤已在列表里的 URI（运行/等待/已完成/失败），全重复时 Snackbar「已在列表中」
+- [x] 置顶：`DownloadRepository.moveToTop`（`changePosition(gid, 0, "POS_SET")`）+ 详情对话框「置顶」按钮（仅等待队列里非首位的任务）
+- [x] 标签存储：`data/TagStore`（`filesDir/runner-state.json`，原子写，`setTag` / `tagOf` / `prune`）；
+      标签 UI 留到 12.7 详情页
+- 真机验证：连接被拒的任务自动重试 3 次（logcat：`auto-retry … (attempt 1/2/3)`，间隔 5 s / 15 s），之后停止
 
 **12.7 任务管理 UI**
 - [ ] 多选模式（长按进入）+ 批量：暂停 / 继续 / 删除 / 限速 / 标签

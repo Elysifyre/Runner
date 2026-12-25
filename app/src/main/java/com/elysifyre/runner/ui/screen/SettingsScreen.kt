@@ -62,6 +62,8 @@ fun SettingsScreen(
     onMaxConcurrentChange: (Int) -> Unit = {},
     taskNotifications: Boolean = true,
     onTaskNotificationsChange: (Boolean) -> Unit = {},
+    autoRetry: Boolean = true,
+    onAutoRetryChange: (Boolean) -> Unit = {},
     onEngineSettingsChanged: () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
 ) {
@@ -78,6 +80,7 @@ fun SettingsScreen(
     val settings = manager.settings
     var split by remember { mutableStateOf(settings.split) }
     var sameFilePolicy by remember { mutableStateOf(settings.sameFilePolicy) }
+    var sequentialQueue by remember { mutableStateOf(settings.sequentialQueue) }
     var choosingDir by remember { mutableStateOf(false) }
     var editingCustomDir by remember { mutableStateOf(false) }
     var dirRevision by remember { mutableStateOf(0) }
@@ -410,6 +413,26 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_max_concurrent),
                             summary = stringResource(R.string.settings_max_concurrent_summary),
                             onSelectedIndexChange = { index -> onMaxConcurrentChange(PARALLEL_CHOICES.first + index) },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_sequential_queue),
+                            summary = stringResource(R.string.settings_sequential_queue_summary),
+                            checked = sequentialQueue,
+                            onCheckedChange = { value ->
+                                sequentialQueue = value
+                                settings.setSequentialQueue(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_auto_retry),
+                            summary = stringResource(R.string.settings_auto_retry_summary),
+                            checked = autoRetry,
+                            onCheckedChange = onAutoRetryChange,
                         )
                     }
                     item {

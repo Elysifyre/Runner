@@ -20,7 +20,13 @@ class AppPrefs(
         get() = prefs.getBoolean(KEY_TASK_NOTIFICATIONS, true)
         set(value) = prefs.edit().putBoolean(KEY_TASK_NOTIFICATIONS, value).apply()
 
+    /** Retry network failures automatically (up to 3 tries, growing wait); on by default. */
+    var autoRetry: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_RETRY, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_RETRY, value).apply()
+
     private companion object {
         const val KEY_TASK_NOTIFICATIONS = "task_notifications"
+        const val KEY_AUTO_RETRY = "auto_retry"
     }
 }

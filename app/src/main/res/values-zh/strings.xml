@@ -99,6 +99,8 @@
     <string name="add_file_invalid">这不是 .torrent 或 Metalink 文件</string>
     <string name="add_failed">无法添加下载</string>
 <string name="add_paste">用剪贴板链接</string>
+<string name="add_duplicate">已在列表中</string>
+<string name="downloads_action_move_top">置顶</string>
 <string name="add_probe">探测链接</string>
 <string name="add_probe_running">探测中…</string>
 <string name="add_probe_failed">无法访问该链接</string>
@@ -163,6 +165,10 @@
     <string name="settings_trackers">Tracker</string>
     <string name="settings_trackers_summary">以逗号分隔的 tracker 地址（bt-tracker）；留空使用 aria2 默认</string>
     <string name="settings_option_off">关闭</string>
+<string name="settings_sequential_queue">顺序下载（一次一个）</string>
+<string name="settings_sequential_queue_summary">完成当前任务后自动开始下一个；关闭时同时下载「并行下载数」个</string>
+<string name="settings_auto_retry">失败自动重试</string>
+<string name="settings_auto_retry_summary">网络错误最多自动重试 3 次（间隔 5 秒、15 秒、60 秒）；其它错误留给你处理</string>
 <string name="settings_same_file">同名文件已存在时</string>
 <string name="settings_same_file_summary">目标文件已存在时的处理方式（auto-file-renaming / allow-overwrite）</string>
 <string name="same_file_rename">自动重命名新文件</string>
