@@ -110,6 +110,26 @@ class Aria2RpcClient(
     fun changeGlobalOption(options: Map<String, String>): String =
         call("aria2.changeGlobalOption", null, options).jsonPrimitive.content
 
+    /**
+     * Moves a download in the queue (`aria2.changePosition`); answers its new position.
+     *
+     * [how] is aria2's `POS_SET` / `POS_CUR` / `POS_END`. Runner nudges a *waiting* download
+     * with `POS_CUR` ±1; aria2 only accepts waiting downloads here.
+     */
+    fun changePosition(
+        gid: String,
+        pos: Int,
+        how: String = "POS_CUR",
+    ): Int =
+        call("aria2.changePosition", {
+            add(gid)
+            add(pos)
+            add(how)
+        }).jsonPrimitive.content.toInt()
+
+    /** One download's own options (`aria2.getOption`), e.g. `max-download-limit`. */
+    fun getOption(gid: String): JsonObject = call("aria2.getOption", { add(gid) }).jsonObject
+
     fun tellStatus(gid: String): JsonObject = call("aria2.tellStatus", { add(gid) }).jsonObject
 
     fun tellActive(): List<JsonObject> = call("aria2.tellActive").jsonArray.map { it.jsonObject }

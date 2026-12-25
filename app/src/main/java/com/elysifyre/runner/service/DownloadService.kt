@@ -52,6 +52,12 @@ class DownloadService : Service() {
     /** gid -> the status its per-task notification was last built for (drives the transitions). */
     private val shownStates = mutableMapOf<String, DownloadStatus>()
 
+    /** gid -> what its progress notification last said, so an unchanged one is not re-posted. */
+    private val taskSignatures = mutableMapOf<String, String>()
+
+    /** What the summary notification last said; a poll that changes nothing leaves it alone. */
+    private var summarySignature: String? = null
+
     /** Where the engine restart backoff currently is, and when the last start was asked for. */
     private var restartBackoffMs = RESTART_MIN_MS
     private var engineStartedAt = 0L
@@ -79,6 +85,9 @@ class DownloadService : Service() {
                     runCatching { RunnerEngine.repository.unpauseAll() }
                 }
             ACTION_STOP -> stopSelfAndEngine()
+            ACTION_TASK_PAUSE -> taskAction(intent) { gid -> RunnerEngine.repository.pause(gid) }
+            ACTION_TASK_RESUME -> taskAction(intent) { gid -> RunnerEngine.repository.unpause(gid) }
+            ACTION_TASK_REMOVE -> taskAction(intent) { gid -> removeTask(gid) }
             else -> {
                 engineStartedAt = SystemClock.elapsedRealtime()
                 scope.launch { runCatching { RunnerEngine.processManager.start() } }
@@ -101,6 +110,27 @@ class DownloadService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** Runs one per-task notification action off the main thread. */
+    private fun taskAction(
+        intent: Intent,
+        action: (String) -> Unit,
+    ) {
+        val gid = intent.getStringExtra(EXTRA_GID) ?: return
+        scope.launch {
+            runCatching { action(gid) }.onFailure { Log.w(TAG, "task action failed for $gid", it) }
+        }
+    }
+
+    /**
+     * Drops a download from its notification: `aria2.remove` while it is still in the queue,
+     * `removeDownloadResult` for a finished/failed record (`remove` refuses those).
+     */
+    private fun removeTask(gid: String) {
+        runCatching { RunnerEngine.repository.remove(gid) }
+            .recoverCatching { RunnerEngine.repository.removeCompleted(gid) }
+            .onFailure { Log.w(TAG, "could not remove $gid", it) }
+    }
 
     private fun startPolling() {
         if (pollJob?.isActive == true) return
@@ -125,6 +155,14 @@ class DownloadService : Service() {
     }
 
     private fun updateSummary(snapshot: DownloadSnapshot) {
+        // Re-posting an identical notification every second only churns the shade (and keeps an
+        // accessibility dump from ever seeing the UI at rest), so unchanged polls are skipped.
+        val active = snapshot.active
+        val signature =
+            "${(active + snapshot.waiting).size}|${snapshot.globalDownloadSpeed}|" +
+                active.sumOf { it.completedLength }
+        if (signature == summarySignature) return
+        summarySignature = signature
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIFICATION_ID, buildSummaryNotification(snapshot))
     }
@@ -147,6 +185,7 @@ class DownloadService : Service() {
         taskIds.keys.filter { it !in byGid }.forEach { gid ->
             taskIds.remove(gid)?.let(nm::cancel)
             shownStates.remove(gid)
+            taskSignatures.remove(gid)
         }
         for (task in byGid.values) {
             val previous = shownStates[task.gid]
@@ -165,6 +204,9 @@ class DownloadService : Service() {
         nm: NotificationManager,
         task: DownloadTask,
     ) {
+        val signature = "${task.status}|${task.completedLength}|${task.totalLength}|${task.downloadSpeed}"
+        if (shownStates[task.gid] == task.status && taskSignatures[task.gid] == signature) return
+        taskSignatures[task.gid] = signature
         nm.notify(taskNotificationId(task.gid), buildTaskNotification(task))
         shownStates[task.gid] = task.status
     }
@@ -185,6 +227,7 @@ class DownloadService : Service() {
         taskIds.values.forEach(nm::cancel)
         taskIds.clear()
         shownStates.clear()
+        taskSignatures.clear()
     }
 
     /** One running (or paused) download: name, bytes, speed and a progress bar. */
@@ -205,7 +248,37 @@ class DownloadService : Service() {
                     // aria2 has not seen the response headers yet: no percentage to show.
                     setProgress(0, 0, true)
                 }
+                if (task.status == DownloadStatus.Paused) {
+                    addAction(
+                        0,
+                        getString(R.string.downloads_action_resume),
+                        taskActionIntent(ACTION_TASK_RESUME, task.gid),
+                    )
+                } else {
+                    addAction(
+                        0,
+                        getString(R.string.downloads_action_pause),
+                        taskActionIntent(ACTION_TASK_PAUSE, task.gid),
+                    )
+                }
+                addAction(
+                    0,
+                    getString(R.string.downloads_action_remove),
+                    taskActionIntent(ACTION_TASK_REMOVE, task.gid),
+                )
             }.build()
+
+    /** A per-task action back into this service, carrying the gid it applies to. */
+    private fun taskActionIntent(
+        action: String,
+        gid: String,
+    ): PendingIntent =
+        PendingIntent.getService(
+            this,
+            (action + gid).hashCode(),
+            Intent(this, DownloadService::class.java).setAction(action).putExtra(EXTRA_GID, gid),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     /** The one-off "finished" / "failed" ping for a task that was being watched. */
     private fun buildResultNotification(task: DownloadTask): Notification {
@@ -381,6 +454,10 @@ class DownloadService : Service() {
         const val ACTION_PAUSE_ALL = "com.elysifyre.runner.action.PAUSE_ALL"
         const val ACTION_RESUME_ALL = "com.elysifyre.runner.action.RESUME_ALL"
         const val ACTION_STOP = "com.elysifyre.runner.action.STOP"
+        const val ACTION_TASK_PAUSE = "com.elysifyre.runner.action.TASK_PAUSE"
+        const val ACTION_TASK_RESUME = "com.elysifyre.runner.action.TASK_RESUME"
+        const val ACTION_TASK_REMOVE = "com.elysifyre.runner.action.TASK_REMOVE"
+        const val EXTRA_GID = "gid"
 
         private const val CHANNEL_ID = "downloads"
         private const val CHANNEL_TASK_ID = "downloads_tasks"

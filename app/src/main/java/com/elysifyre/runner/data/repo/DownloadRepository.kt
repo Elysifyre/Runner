@@ -6,6 +6,7 @@ import com.elysifyre.runner.data.aria2.Aria2RpcClient
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
+import com.elysifyre.runner.domain.SpeedLimits
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -75,7 +76,9 @@ class DownloadRepository(
         val stat = runCatching { client.getGlobalStat() }.getOrNull()
         val down = (stat?.get("downloadSpeed") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
         val up = (stat?.get("uploadSpeed") as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
-        return DownloadSnapshot(active, waiting, stopped, down, up)
+        // A download that changed state between the three calls above comes back twice; merge
+        // keeps it in one section so the gid-keyed lists never see the same key.
+        return DownloadSnapshot.merge(active, waiting, stopped, down, up)
     }
 
     /** The aria2 version from ``aria2.getVersion`` ("1.37.0"), or null when the engine is down. */
@@ -163,13 +166,43 @@ class DownloadRepository(
     ) {
         client.changeGlobalOption(
             mapOf(
-                "max-overall-download-limit" to if (speedLimitKb > 0) "${speedLimitKb}K" else "0",
+                "max-overall-download-limit" to SpeedLimits.aria2Value(speedLimitKb),
                 "max-concurrent-downloads" to maxConcurrent.toString(),
             ),
         )
     }
 
     fun unpauseAll() = client.unpauseAll()
+
+    /**
+     * Moves a waiting download one place in the queue (`aria2.changePosition` `POS_CUR` ±1).
+     * aria2 only reorders waiting downloads; anything else answers an error.
+     */
+    fun moveInQueue(
+        gid: String,
+        delta: Int,
+    ): Int = client.changePosition(gid, delta, "POS_CUR")
+
+    /**
+     * Caps one download on top of the global cap (`aria2.changeOption` `max-download-limit`).
+     * 0 removes the per-task cap — aria2 spells that as `0`.
+     */
+    fun setTaskSpeedLimit(
+        gid: String,
+        kbps: Int,
+    ) {
+        client.changeOption(gid, mapOf("max-download-limit" to SpeedLimits.aria2Value(kbps)))
+    }
+
+    /** The per-task cap in KB/s as aria2 reports it (`0` = none), or null when unavailable. */
+    fun taskSpeedLimitKb(gid: String): Int? {
+        val option =
+            runCatching {
+                (client.getOption(gid)["max-download-limit"] as? JsonPrimitive)?.content
+            }.onFailure { Log.w(TAG, "getOption failed for $gid", it) }
+                .getOrNull()
+        return option?.let { SpeedLimits.kbPerSecond(it) }
+    }
 
     private companion object {
         const val TAG = "DownloadRepository"

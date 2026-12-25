@@ -33,6 +33,7 @@ import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.TaskDetailDialog
+import com.elysifyre.runner.ui.component.TaskSpeedLimitDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.FloatingActionButton
 import io.github.suqi8.coui.kmp.basic.Icon
@@ -67,6 +68,7 @@ fun DownloadsScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var renameTarget by remember { mutableStateOf<DownloadTask?>(null) }
+    var speedLimitTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var prefill by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -131,6 +133,17 @@ fun DownloadsScreen(
                     }
                 }
             }
+        }
+    }
+
+    /** Nudges a waiting download one place up (-1) or down (+1) in aria2's queue. */
+    fun moveInQueue(
+        gid: String,
+        delta: Int,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            runCatching { RunnerEngine.repository.moveInQueue(gid, delta) }
+                .onFailure { Log.e(TAG, "changePosition failed for $gid", it) }
         }
     }
 
@@ -251,6 +264,30 @@ fun DownloadsScreen(
                                 renameTarget = task
                             }
                         },
+                onSpeedLimit =
+                    detailTask
+                        ?.takeIf {
+                            it.status != DownloadStatus.Complete && it.status != DownloadStatus.Removed
+                        }?.let { task ->
+                            {
+                                detailTarget = null
+                                speedLimitTarget = task
+                            }
+                        },
+            )
+            TaskSpeedLimitDialog(
+                task = speedLimitTarget,
+                onDismiss = { speedLimitTarget = null },
+                onSelect = { kb ->
+                    val task = speedLimitTarget
+                    speedLimitTarget = null
+                    if (task != null) {
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
+                                .onFailure { Log.e(TAG, "speed limit failed for ${task.gid}", it) }
+                        }
+                    }
+                },
             )
             NameDialog(
                 title = stringResource(R.string.rename_title),
@@ -281,10 +318,20 @@ fun DownloadsScreen(
                 }
             }
         } else {
-            items(snapshot.running, key = { it.gid }) { task ->
+            items(snapshot.running, key = { "running-${it.gid}" }) { task ->
+                // Only a waiting download has a place in the queue, and only if there is
+                // something to move past in that direction.
+                val waitingIndex = snapshot.waiting.indexOfFirst { it.gid == task.gid }
                 DownloadTaskCard(
                     task = task,
                     onClick = { detailTarget = task },
+                    onMoveUp = if (waitingIndex > 0) ({ moveInQueue(task.gid, -1) }) else null,
+                    onMoveDown =
+                        if (waitingIndex >= 0 && waitingIndex < snapshot.waiting.lastIndex) {
+                            ({ moveInQueue(task.gid, +1) })
+                        } else {
+                            null
+                        },
                     onPause = {
                         scope.launch(Dispatchers.IO) {
                             runCatching { RunnerEngine.repository.pause(task.gid) }
@@ -310,7 +357,7 @@ fun DownloadsScreen(
                 item(key = "failed_header") {
                     PreferenceCategory(title = stringResource(R.string.downloads_section_failed))
                 }
-                items(snapshot.failed, key = { it.gid }) { task ->
+                items(snapshot.failed, key = { "failed-${it.gid}" }) { task ->
                     DownloadTaskCard(
                         task = task,
                         onClick = { detailTarget = task },

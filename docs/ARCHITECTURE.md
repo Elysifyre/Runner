@@ -50,6 +50,10 @@ aria2c 子进程 (native, GPL-2.0-or-later)
   completedLength、downloadSpeed、status、dir、files…）。
 - 状态机（aria2 的 `status`）：`active` / `waiting` / `paused` / `error` / `complete` /
   `removed`。
+- 三段列表按 gid 去重（`DownloadSnapshot.merge`）：三次 `tell*` 调用之间状态变化的任务会重复出现，
+  列表又按 gid 作 key，重复即崩溃。
+- 通知（`DownloadService`）：一条前台服务必需的汇总通知 + 可关的每任务进度/结果通知；内容签名
+  不变就不重发。
 
 ## 4. UI 结构（阶段 4 落地，COUI 配方）
 
@@ -79,6 +83,7 @@ RunnerApp
 | RPC 端口占用 | 随机高端口；`start()` 从 aria2c 输出认出 `Address already in use` / `Failed to bind` → 换端口重试一次（`Aria2Settings.regeneratePort()`），缓存的 RPC 客户端作废 |
 | app 被划掉 | 前台服务 `onDestroy` 停 aria2；下次启动重新读 session |
 | 后台被杀 | 前台服务 + 通知；电池优化白名单引导 |
+| 通知权限被拒 | 设置页显示「通知已被系统关闭」并跳到系统通知设置（每 2 s 重读状态） |
 | 磁盘满/权限不足 | aria2 的 `error` 状态透传到 UI（区分网络/磁盘/权限） |
 | 下载目录 | `getExternalFilesDir(DIRECTORY_DOWNLOADS)`，绝不传 `content://` |
 

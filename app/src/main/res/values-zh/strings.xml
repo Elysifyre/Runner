@@ -42,6 +42,9 @@
     <string name="downloads_action_copy_link">复制链接</string>
     <string name="downloads_action_rename">重命名</string>
     <string name="downloads_action_remove">删除</string>
+    <string name="downloads_action_move_up">上移</string>
+    <string name="downloads_action_move_down">下移</string>
+    <string name="downloads_action_speed_limit">限速</string>
     <string name="downloads_section_failed">失败</string>
     <string name="downloads_link_copied">已复制链接</string>
 
@@ -106,6 +109,8 @@
     <string name="settings_max_concurrent_summary">同时下载的任务数量</string>
     <string name="settings_task_notifications">每任务通知</string>
     <string name="settings_task_notifications_summary">每个下载任务单独显示一条通知</string>
+    <string name="settings_notifications_blocked">通知已被系统关闭</string>
+    <string name="settings_notifications_blocked_summary">点击在系统设置里允许通知</string>
     <string name="settings_section_about">关于</string>
     <string name="settings_version">版本</string>
     <string name="settings_engine">引擎</string>

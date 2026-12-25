@@ -25,6 +25,8 @@ import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Copy
 import io.github.suqi8.coui.kmp.icon.extended.Delete
+import io.github.suqi8.coui.kmp.icon.extended.ExpandLess
+import io.github.suqi8.coui.kmp.icon.extended.ExpandMore
 import io.github.suqi8.coui.kmp.icon.extended.Folder
 import io.github.suqi8.coui.kmp.icon.extended.Pause
 import io.github.suqi8.coui.kmp.icon.extended.Play
@@ -46,6 +48,8 @@ fun DownloadTaskCard(
     onClick: (() -> Unit)? = null,
     onPause: (() -> Unit)? = null,
     onResume: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     onCopyLink: (() -> Unit)? = null,
@@ -81,6 +85,28 @@ fun DownloadTaskCard(
                     )
                 }
                 Spacer(Modifier.width(8.dp))
+                // Queue order: only a waiting download can be moved, and only when there is
+                // something to move past in that direction (the page decides by passing null).
+                if (onMoveUp != null) {
+                    IconButton(onClick = onMoveUp) {
+                        Icon(
+                            imageVector = COUIIcons.ExpandLess,
+                            contentDescription = stringResource(R.string.downloads_action_move_up),
+                            tint = colors.labelSecondary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+                if (onMoveDown != null) {
+                    IconButton(onClick = onMoveDown) {
+                        Icon(
+                            imageVector = COUIIcons.ExpandMore,
+                            contentDescription = stringResource(R.string.downloads_action_move_down),
+                            tint = colors.labelSecondary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
                 if (onPause != null &&
                     (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting)
                 ) {

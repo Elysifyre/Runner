@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.Formatters
+import com.elysifyre.runner.domain.SpeedLimits
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.CouiTopBarStyle
 import io.github.suqi8.coui.kmp.basic.Card
@@ -81,8 +83,21 @@ fun SettingsScreen(
             ?: stringResource(R.string.settings_engine_summary)
     val licenceText = stringResource(R.string.settings_open_source_text)
     val unlimitedLabel = stringResource(R.string.settings_speed_unlimited)
-    val speedLabels = remember(unlimitedLabel) { SPEED_LIMIT_KB.map { Formatters.speedLimit(it, unlimitedLabel) } }
+    val speedLabels =
+        remember(unlimitedLabel) {
+            SpeedLimits.CHOICES_KB.map { Formatters.speedLimit(it, unlimitedLabel) }
+        }
     val parallelLabels = remember { PARALLEL_CHOICES.map { it.toString() } }
+    // Like the battery row below: the permission lives in a system screen, so the state is
+    // re-read while the page is on screen.
+    val notificationsEnabled by produceState(
+        initialValue = notificationsEnabled(context),
+    ) {
+        while (true) {
+            value = withContext(Dispatchers.IO) { notificationsEnabled(context) }
+            delay(EXEMPT_POLL_MS)
+        }
+    }
 
     CouiPage(
         title = stringResource(R.string.settings_title),
@@ -124,10 +139,10 @@ fun SettingsScreen(
                         // here also affects downloads that are already running.
                         OverlayDropdownPreference(
                             items = speedLabels,
-                            selectedIndex = SPEED_LIMIT_KB.indexOf(speedLimitKb).takeIf { it >= 0 } ?: 0,
+                            selectedIndex = SpeedLimits.indexOf(speedLimitKb),
                             title = stringResource(R.string.settings_speed_limit),
                             summary = stringResource(R.string.settings_speed_limit_summary),
-                            onSelectedIndexChange = { index -> onSpeedLimitChange(SPEED_LIMIT_KB[index]) },
+                            onSelectedIndexChange = { index -> onSpeedLimitChange(SpeedLimits.CHOICES_KB[index]) },
                         )
                     }
                     item {
@@ -152,6 +167,17 @@ fun SettingsScreen(
                             checked = taskNotifications,
                             onCheckedChange = onTaskNotificationsChange,
                         )
+                    }
+                    if (!notificationsEnabled) {
+                        item {
+                            // The switch above cannot turn the system permission back on, so say
+                            // so and lead to the screen that can.
+                            ArrowPreference(
+                                title = stringResource(R.string.settings_notifications_blocked),
+                                summary = stringResource(R.string.settings_notifications_blocked_summary),
+                                onClick = { openNotificationSettings(context) },
+                            )
+                        }
                     }
                     item {
                         // The engine is a foreground service; the OEM's battery saver is what
@@ -239,11 +265,32 @@ private const val ENGINE_RETRY_MS = 2_000L
 /** How often the battery-optimisation row re-reads the exemption. */
 private const val EXEMPT_POLL_MS = 2_000L
 
-/** The speed caps the settings page offers, in KB/s; 0 is "unlimited". */
-private val SPEED_LIMIT_KB = listOf(0, 256, 512, 1024, 2048, 5120)
-
 /** The parallel-download counts the settings page offers; the labels are these numbers as text. */
 private val PARALLEL_CHOICES = 1..5
+
+/** True when Android will actually post Runner's notifications: system permission + app switch. */
+private fun notificationsEnabled(context: Context): Boolean =
+    NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+/**
+ * Opens the system notification settings for Runner — the only place the permission can be
+ * given back after it was denied — falling back to the app's details page.
+ */
+private fun openNotificationSettings(context: Context) {
+    val direct =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    runCatching { context.startActivity(direct) }
+        .onFailure { Log.w(TAG, "notification settings unavailable", it) }
+        .recoverCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ),
+            )
+        }.onFailure { Log.w(TAG, "app details settings unavailable", it) }
+}
 
 /** True when Android will let Runner's foreground service keep running in the background. */
 private fun isBatteryExempt(

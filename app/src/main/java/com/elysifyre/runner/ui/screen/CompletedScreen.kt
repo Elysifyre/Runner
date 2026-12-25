@@ -120,7 +120,7 @@ fun CompletedScreen(
                 }
             }
         } else {
-            items(snapshot.completed, key = { it.gid }) { task ->
+            items(snapshot.completed, key = { "done-${it.gid}" }) { task ->
                 DownloadTaskCard(
                     task = task,
                     onClick = { detailTarget = task },

@@ -42,6 +42,9 @@
     <string name="downloads_action_copy_link">Copy link</string>
     <string name="downloads_action_rename">Rename</string>
     <string name="downloads_action_remove">Remove</string>
+    <string name="downloads_action_move_up">Move up</string>
+    <string name="downloads_action_move_down">Move down</string>
+    <string name="downloads_action_speed_limit">Speed limit</string>
     <string name="downloads_section_failed">Failed</string>
     <string name="downloads_link_copied">Link copied</string>
 
@@ -106,6 +109,8 @@
     <string name="settings_max_concurrent_summary">Items downloaded at the same time</string>
     <string name="settings_task_notifications">Per-task notifications</string>
     <string name="settings_task_notifications_summary">Show one notification for each download</string>
+    <string name="settings_notifications_blocked">Notifications are blocked</string>
+    <string name="settings_notifications_blocked_summary">Tap to allow them in system settings</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version">Version</string>
     <string name="settings_engine">Engine</string>

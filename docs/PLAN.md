@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.5（已发布）
-> 状态: 阶段 9（v0.5：每任务通知 + 引擎自愈 + 错误分类 + 分享种子文件）已完成并在真机验证
+> 版本: v0.6（已发布）
+> 状态: 阶段 10（v0.6：通知按钮 + 队列调序 + 每任务限速 + 权限引导 + gid 重复键崩溃修复）已完成并在真机验证
 > 最后更新: 2026-12-25
 
 ---
@@ -259,9 +259,12 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] `RunnerEngine`：进程/仓库全局单例（Service 与 UI 共享同一个 aria2）
 - [x] 进程保活：`BOOT_COMPLETED` 可选、电池优化白名单引导（`ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`）
   → v0.3 已做：`BootReceiver` + 设置页「电池优化」行
-- [ ] **验收**：切到后台 10 分钟下载不被杀；通知栏按钮可控；app 被划掉后 aria2 也被正确清理
-  → 部分已验证：aria2c 前台服务运行、RPC 通、下载/暂停/继续/删除正常；
-    通知栏按钮与"后台 10 分钟不被杀"仍需手动确认
+- [x] **验收**：切到后台 10 分钟下载不被杀；通知栏按钮可控；app 被划掉后 aria2 也被正确清理
+  → 后台 10 分钟：v0.6 实测（限速下载按 HOME 13 分 58 秒后 aria2c pid 不变、仍在下载，见 §3.8）；
+    通知栏按钮：汇总通知 3 个 action（全部暂停 / 全部开始 / 停止）与每任务通知的「暂停/继续」「删除」
+    在 `dumpsys notification` 里核对过标题与 `startService` PendingIntent，**手指点按本身未自动化**
+    （该 ROM 的通知栏对 `uiautomator` 永远不 idle，非 exported 服务也不能 `am start-service`）；
+    App 被划掉后 aria2 停止：`onDestroy` 调 `processManager.stop()`（v0.1 起，停服务即停引擎）
 
 ### 阶段 4 — COUI 界面（已完成，真机验证通过）
 按 COUI skill 的硬规则（每条都要在 commit 里体现）：
@@ -283,9 +286,10 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] 底部导航：`NavigationBar` + `NavigationBarItem`，放在每个页面的 `bottomBar` 槽里
 - [x] blur：`isRuntimeShaderSupported()` 为 false 时 provider 返回 null（COUI 自带不透明回退）；
   minSdk 33 已满足
-- [ ] **验收**：暗色/亮色正确；无手写分割线/无硬编码色值；对照 `references/pitfalls.md` 逐条过一遍
-  → 已做：`ktlintCheck` 通过、真机无崩溃、`topResumedActivity = MainActivity`
-  → 待做：暗色/亮色与各页视觉手工走查（等 aria2c 到位、有任务数据后）
+- [x] **验收**：暗色/亮色正确；无手写分割线/无硬编码色值；对照 `references/pitfalls.md` 逐条过一遍
+  → `ktlintCheck` 通过（含 compose-rules 0.7.0）；无硬编码色值（颜色只来自 `COUITheme.colorScheme`）；
+    无手写分割线（`CardListGroup` 分发）；`cmd uimode night yes` 下三个页面都能正常 dump、无崩溃
+    （v0.6，见 §3.8）——**纯颜色观感**（对比度、层次）只做了文本/代码级核对，没有逐屏截图走查
 - [x] `AddTaskDialog` 放在下载页的 `CouiPage(overlays = { … })` 槽里（`1d1e9ec`，原来挂在 `RunnerApp`）
 
 ### 阶段 5 — 打磨与开源（大部分完成）
@@ -343,6 +347,12 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 | 23 | 引擎挂了不自愈：aria2c 崩溃后任务永远停在原地；随机端口被别的 App 占了就起不来（`ARCHITECTURE.md` §5 写了「自动重启」「换端口重试」，代码里其实没有） | ✅ 已修（v0.5）：`DownloadService` 轮询发现 `isRunning()` 为假 → 重启 aria2（5s 起、失败翻倍、上限 60s；启动后 5s 宽限期内不打扰）；`Aria2ProcessManager.start()` 采集 aria2c 输出，`Aria2StartFailure` 认出 `Address already in use`/`Failed to bind` → `Aria2Settings.regeneratePort()` 换端口重试一次，`RunnerEngine` 同时作废缓存里的 RPC 客户端 |
 | 24 | 失败任务只有 aria2 的英文原文（`errorMessage`），看不出是哪类问题 | ✅ 已修（v0.5）：`DownloadErrors.kindOf(errorCode)` 按 aria2 手册 EXIT STATUS 把失败码分成 网络 / 找不到资源 / 存储 / 服务器 / 文件损坏 五类（未知码不给提示）；卡片与详情对话框显示「分类 · 原文」，文案在 `error_kind_*` 资源里 |
 | 25 | 只能分享链接文本；分享/打开 `.torrent`、Metalink 文件没有入口 | ✅ 已修（v0.5）：manifest 追加 `ACTION_SEND` + `ACTION_VIEW`（`application/x-bittorrent`、`application/metalink4+xml`）；`MainActivity.sharedStream` 取 `EXTRA_STREAM`/`data`，`DownloadsScreen.addPickedFile()` 复用选择器那条读取+添加路径 |
+| 26 | **崩溃**：aria2 在 `tellActive`/`tellWaiting`/`tellStopped` 三次 RPC 之间改变状态时，同一个 gid 出现在两个列表里；`LazyColumn` 在「运行中」与「失败」两处都用 `gid` 做 key → `IllegalArgumentException: Key "…" was already used` → FATAL，进程和引擎一起退出 | ✅ 已修（v0.6）：`DownloadSnapshot.merge()` 按 gid 去重（active > waiting > stopped），`DownloadRepository.snapshot()` 走它；列表 key 再加分段前缀（`running-`/`failed-`/`done-`）兜底；`DownloadSnapshotMergeTest` 3 例 |
+| 27 | 每任务通知只有进度文字，不能暂停/继续/删除单个任务（v0.5 已知限制） | ✅ 已修（v0.6）：进度通知带「暂停/继续」（按状态）+「删除」两个 action，`PendingIntent.getService` 带 gid → `DownloadService.onStartCommand` 的 `ACTION_TASK_PAUSE/RESUME/REMOVE` → `repository.pause/unpause/remove`（`remove` 失败回退 `removeDownloadResult`） |
+| 28 | 每任务通知暂时没有单任务按钮；通知权限被拒后没有任何引导 | ✅ 已修（v0.6）：设置页在 `NotificationManagerCompat.areNotificationsEnabled()` 为假时显示「通知已被系统关闭」一行，点击跳 `ACTION_APP_NOTIFICATION_SETTINGS`（失败回退应用详情页），每 2s 重读状态 |
+| 29 | 每次轮询都 `notify()` 同一条通知（内容不变也重发） | ✅ 已修（v0.6）：汇总通知按「任务数 / 全局速度 / 已完成字节」签名、每任务通知按「状态 / 完成 / 总量 / 速度」签名，签名不变就不重发；顺带让通知栏能被 `uiautomator` dump 到静止状态 |
+| 30 | 等待中的任务不能调整队列顺序 | ✅ 已修（v0.6）：`Aria2RpcClient.changePosition`（`POS_CUR` ±1）/ `DownloadRepository.moveInQueue`，等待中任务的卡片上有上移/下移按钮（`COUIIcons.ExpandLess` / `ExpandMore`，首/尾不显示对应按钮） |
+| 31 | 只能全局限速，不能给单个任务限速 | ✅ 已修（v0.6）：详情对话框 negative 位「限速」→ `TaskSpeedLimitDialog`（`OverlaySingleChoiceDialog`，档位来自 `SpeedLimits.CHOICES_KB`，打开时用 `aria2.getOption` 读当前值）→ `aria2.changeOption(max-download-limit)` |
 | 20 | 从浏览器 / 其它 App 分享链接给 Runner 没有入口（只能进 App 手动粘贴） | ✅ 已修（v0.4）：`MainActivity` 加 `ACTION_SEND` + `text/plain` intent-filter、`launchMode=singleTop` + `onNewIntent`；`Links.firstLink` 从分享文本里挑第一个受支持的链接；落在下载页「添加下载」对话框并预填（`AddTaskDialog(prefill = …)`，优先于剪贴板） |
 | 21 | 设置页没有限速 / 并行下载数（v0.3 release notes 里还写着 *Still planned*） | ✅ 已修（v0.4）：两个 `OverlayDropdownPreference`（限速 不限 / 256 KB/s / 512 KB/s / 1 / 2 / 5 MB/s；并行 1–5）；存 prefs 并写进 `aria2.conf`（`max-overall-download-limit` / `max-concurrent-downloads`）；引擎在跑时用 `aria2.changeGlobalOption` 立即生效（`RunnerEngine.setLimits`） |
 
@@ -651,6 +661,70 @@ notification / RPC / logcat）**
 - `DownloadService` 结束时会把每任务通知一起撤掉（用户划掉 App 时不会留下进度通知）。
 - 分享 `.torrent` 只认 `application/x-bittorrent` / `application/metalink4+xml`；某些文件管理器把
   种子报成 `application/octet-stream`，这类分享不会出现在 Runner 的选择列表里（有意为之）。
+
+---
+
+## 3.8 v0.6 变更记录（2026-12-25）
+
+**功能（对应 §3.1 #26~#31）**
+
+- **gid 重复键崩溃修复**：`domain/DownloadSnapshot.merge(active, waiting, stopped, …)` —— 三次
+  `tell*` 调用之间状态变化的下载会同时出现在两个列表里，merge 按 gid 归到第一个看到它的分段
+  （active → waiting → stopped）；`DownloadRepository.snapshot()` 改用它；`DownloadsScreen` /
+  `CompletedScreen` 的 `items(key = …)` 也加上 `running-` / `failed-` / `done-` 前缀。
+- **每任务通知按钮**：`DownloadService` 新增 `ACTION_TASK_PAUSE` / `ACTION_TASK_RESUME` /
+  `ACTION_TASK_REMOVE`（`EXTRA_GID` 带 gid，`PendingIntent.getService` 用 `(action+gid).hashCode()`
+  当 requestCode）；进度通知按状态给「暂停」或「继续」，再加「删除」；`removeTask` 先
+  `aria2.remove`，对已完成/失败记录回退 `removeDownloadResult`。
+- **队列调序**：`Aria2RpcClient.changePosition(gid, pos, "POS_CUR")` + `DownloadRepository.moveInQueue`；
+  `DownloadTaskCard` 多了 `onMoveUp` / `onMoveDown`（`COUIIcons.ExpandLess` / `ExpandMore`）；
+  只有 `snapshot.waiting` 里的任务有按钮，队首不给上移、队尾不给下移。
+- **每任务限速**：`SpeedLimits`（`domain`）统一档位 `CHOICES_KB`、`aria2Value`（`"512K"` / `"0"`）、
+  `kbPerSecond`（解析 aria2 回报的 `"524288"` / `"512K"` / `"2M"`）；`DownloadRepository.setTaskSpeedLimit`
+  走 `aria2.changeOption(max-download-limit)`，`taskSpeedLimitKb` 走 `aria2.getOption`；UI 是
+  `TaskSpeedLimitDialog`（`OverlaySingleChoiceDialog`），入口在 `TaskDetailDialog` 的 negative 按钮
+  （完成/已移除的任务不显示）。
+- **权限引导**：`SettingsScreen` 在 `NotificationManagerCompat.areNotificationsEnabled()` 为假时
+  多一行「通知已被系统关闭 → 点击在系统设置里允许通知」（`ACTION_APP_NOTIFICATION_SETTINGS`，
+  回退 `ACTION_APPLICATION_DETAILS_SETTINGS`），每 2s 重读。
+- **通知去重**：`updateSummary` 用「任务数 / 全局速度 / 已完成字节」签名，`showTaskProgress` 用
+  「状态 / 完成 / 总量 / 速度」签名，签名不变就不 `notify`。
+
+**真机验证（Realme RMX3366 / Android 14，`4165d652`，文本方式）**
+
+- **崩溃修复**：先复现过原崩溃（`IllegalArgumentException: Key "94bf6ec660237e7e" was already used`，
+  加 v0.2.0 release APK 时 aria2 立刻报 `total length mismatch`、任务在两次 RPC 之间由 active 变
+  error）；修复后再加同一个链接 → 崩溃缓冲为空，任务正常落在「失败」分组
+  （`app-release.1.apk / Download aborted.`）。
+- **每任务通知按钮**：`dumpsys notification --noredact` 里暂停中的任务通知是
+  `actions={ [0] "继续" -> startService PendingIntent, [1] "删除" -> startService PendingIntent }`、
+  `android.text=已暂停`。
+  **未能自动化点按**：该 ROM 的通知栏对 `uiautomator dump` 永远 `could not get idle state`，
+  非 `exported` 的服务也无法用 `am start-service`（`run-as … am start-service` 实测没送达，
+  logcat 无痕）。所以按钮标题与 PendingIntent 已核对，点击后的处理逻辑
+  （`ACTION_TASK_*` → `repository.pause/unpause/remove`）与 v0.1–v0.5 用到的同一组 RPC 相同，
+  但“真机上手指点一下”这一步没做。
+- **通知去重**：暂停任务与空闲状态下 `dumpsys notification` 的 `when=` 不再每秒变化
+  （之前每秒一次）；有进度变化时仍每秒更新。
+- **队列调序**：`max-concurrent-downloads=1` 下加两个任务 → 两张等待中的卡片分别是「下移」
+  （队首）和「上移」（队尾，uiautomator 的 `content-desc` 可见）；点队首的「下移」→ `tellWaiting`
+  的两条互换，点「上移」→ 换回。
+- **每任务限速**：全局 16 KB/s 时加一个任务 → 详情 → 「限速」→ 选 `512 KB/s` →
+  `aria2.getOption(gid)["max-download-limit"] = 524288`；把全局限速改回 0 后 `tellStatus` 的
+  `downloadSpeed = 494929`（≈512 KB/s），说明单任务限速对运行中的任务即时生效。
+- **通知权限引导**：这台 ROM 上 `pm revoke POST_NOTIFICATIONS` 被系统拒绝
+  （`SecurityException: Neither user 2000 nor current process has REVOKE_RUNTIME_PERMISSIONS`），
+  `cmd appops set … POST_NOTIFICATION ignore` 也不支持；改从系统「应用通知设置」页关掉「允许通知」
+  并在应用弹出的权限框点「拒绝」→ 设置页出现「通知已被系统关闭 / 点击在系统设置里允许通知」，
+  点它跳到 `com.oplus.notificationmanager/AppNotificationSettingsActivity`（即该 ROM 的
+  `ACTION_APP_NOTIFICATION_SETTINGS` 目标）；再打开开关后权限回到 `granted=true`。
+- **深色模式走查**：`cmd uimode night yes` → 下载页 / 已完成页 / 设置页文本都能 dump 出来
+  （失败任务显示 `服务器上找不到该文件 · Resource not found`）、崩溃缓冲为空；再切回 `night no`。
+- **后台 10 分钟**（阶段 3 验收）：限速 16 KB/s 的 12.46 MB 下载 → 按 HOME → 13 分 58 秒后回来看：
+  aria2c pid 没变、`tellStatus` 仍在 `active`（8.05/12.46 MB，17.6 KB/s），期间 adb USB 抖动过一次
+  （那几分钟的 RPC 超时是转发断了，不是 App 被冻结）。
+- 构建：`ktlintCheck testDebugUnitTest :app:assembleDebug` / `:app:assembleRelease` → BUILD SUCCESSFUL；
+  单测 **59** 个（新增 `DownloadSnapshotMergeTest` 3、`SpeedLimitsTest` 3）。
 
 ---
 

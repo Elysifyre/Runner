@@ -30,6 +30,7 @@ fun TaskDetailDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onRename: (() -> Unit)? = null,
+    onSpeedLimit: (() -> Unit)? = null,
 ) {
     OverlayDialog(
         show = task != null,
@@ -70,7 +71,13 @@ fun TaskDetailDialog(
                 }
             }
             DialogButtonBar(
-                negative = null,
+                negative =
+                    onSpeedLimit?.let { limit ->
+                        DialogButtonBarAction(
+                            text = stringResource(R.string.downloads_action_speed_limit),
+                            onClick = limit,
+                        )
+                    },
                 neutral =
                     onRename?.let { rename ->
                         DialogButtonBarAction(
