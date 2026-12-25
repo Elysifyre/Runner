@@ -70,6 +70,35 @@ fun SettingsScreen(
     var cookie by remember { mutableStateOf(manager.cookie) }
     var trackers by remember { mutableStateOf(manager.trackers) }
     var seedTimeMinutes by remember { mutableStateOf(manager.seedTimeMinutes) }
+    val settings = manager.settings
+    var split by remember { mutableStateOf(settings.split) }
+    var maxConnPerServer by remember { mutableStateOf(settings.maxConnectionPerServer) }
+    var minSplitMb by remember { mutableStateOf(settings.minSplitSizeMb) }
+    var maxTries by remember { mutableStateOf(settings.maxTries) }
+    var retryWait by remember { mutableStateOf(settings.retryWaitSeconds) }
+    var connectTimeout by remember { mutableStateOf(settings.connectTimeoutSeconds) }
+    var timeout by remember { mutableStateOf(settings.timeoutSeconds) }
+    var lowestSpeed by remember { mutableStateOf(settings.lowestSpeedLimitKb) }
+    var maxUploadLimit by remember { mutableStateOf(settings.maxUploadLimitKb) }
+    var disableIpv6 by remember { mutableStateOf(settings.disableIpv6) }
+    var conditionalGet by remember { mutableStateOf(settings.conditionalGet) }
+    var remoteTime by remember { mutableStateOf(settings.remoteTime) }
+    var acceptGzip by remember { mutableStateOf(settings.acceptGzip) }
+    var checkCertificate by remember { mutableStateOf(settings.checkCertificate) }
+    var rpcListenAll by remember { mutableStateOf(settings.rpcListenAll) }
+    var seedRatio by remember { mutableStateOf(settings.seedRatio) }
+    var btMaxPeers by remember { mutableStateOf(settings.btMaxPeers) }
+    var btRemoveUnselected by remember { mutableStateOf(settings.btRemoveUnselectedFile) }
+    var noProxy by remember { mutableStateOf(settings.noProxy) }
+    var httpProxy by remember { mutableStateOf(settings.httpProxy) }
+    var httpsProxy by remember { mutableStateOf(settings.httpsProxy) }
+    var ftpProxy by remember { mutableStateOf(settings.ftpProxy) }
+    var headers by remember { mutableStateOf(settings.headers.joinToString("\n")) }
+    var httpUser by remember { mutableStateOf(settings.httpUser) }
+    var httpPassword by remember { mutableStateOf(settings.httpPassword) }
+    var ftpUser by remember { mutableStateOf(settings.ftpUser) }
+    var ftpPassword by remember { mutableStateOf(settings.ftpPassword) }
+    var btListenPort by remember { mutableStateOf(settings.btListenPort.toString()) }
 
     /** The value shown for [field]; also what its dialog starts with. */
     fun valueOf(field: SettingField): String =
@@ -79,6 +108,16 @@ fun SettingsScreen(
             SettingField.Referer -> referer
             SettingField.Cookie -> cookie
             SettingField.Trackers -> trackers
+            SettingField.NoProxy -> noProxy
+            SettingField.HttpProxy -> httpProxy
+            SettingField.HttpsProxy -> httpsProxy
+            SettingField.FtpProxy -> ftpProxy
+            SettingField.Headers -> headers
+            SettingField.HttpUser -> httpUser
+            SettingField.HttpPassword -> httpPassword
+            SettingField.FtpUser -> ftpUser
+            SettingField.FtpPassword -> ftpPassword
+            SettingField.BtListenPort -> btListenPort
         }
 
     /** Persists [field] and asks the caller to restart the engine so aria2.conf is re-read. */
@@ -106,6 +145,46 @@ fun SettingsScreen(
             SettingField.Trackers -> {
                 trackers = value
                 manager.trackers = value
+            }
+            SettingField.NoProxy -> {
+                noProxy = value
+                settings.setNoProxy(value)
+            }
+            SettingField.HttpProxy -> {
+                httpProxy = value
+                settings.setHttpProxy(value)
+            }
+            SettingField.HttpsProxy -> {
+                httpsProxy = value
+                settings.setHttpsProxy(value)
+            }
+            SettingField.FtpProxy -> {
+                ftpProxy = value
+                settings.setFtpProxy(value)
+            }
+            SettingField.Headers -> {
+                headers = value
+                settings.setHeaders(value.lines())
+            }
+            SettingField.HttpUser -> {
+                httpUser = value
+                settings.setHttpUser(value)
+            }
+            SettingField.HttpPassword -> {
+                httpPassword = value
+                settings.setHttpPassword(value)
+            }
+            SettingField.FtpUser -> {
+                ftpUser = value
+                settings.setFtpUser(value)
+            }
+            SettingField.FtpPassword -> {
+                ftpPassword = value
+                settings.setFtpPassword(value)
+            }
+            SettingField.BtListenPort -> {
+                btListenPort = value
+                value.toIntOrNull()?.let { settings.setBtListenPort(it) }
             }
         }
         onEngineSettingsChanged()
@@ -148,6 +227,32 @@ fun SettingsScreen(
             SpeedLimits.CHOICES_KB.map { Formatters.speedLimit(it, unlimitedLabel) }
         }
     val parallelLabels = remember { PARALLEL_CHOICES.map { it.toString() } }
+    val offLabel = stringResource(R.string.settings_option_off)
+    val splitLabels = remember { SPLIT_CHOICES.map { it.toString() } }
+    val connPerServerLabels = remember { CONN_PER_SERVER_CHOICES.map { it.toString() } }
+    val minSplitLabels = remember { MIN_SPLIT_CHOICES.map { context.getString(R.string.settings_megabytes, it) } }
+    val maxTriesLabels =
+        remember(unlimitedLabel) { MAX_TRIES_CHOICES.map { if (it == 0) unlimitedLabel else it.toString() } }
+    val retryWaitLabels = remember { RETRY_WAIT_CHOICES.map { context.getString(R.string.settings_seconds, it) } }
+    val timeoutLabels = remember { TIMEOUT_CHOICES.map { context.getString(R.string.settings_seconds, it) } }
+    val lowestSpeedLabels =
+        remember(offLabel) {
+            LOWEST_SPEED_CHOICES.map { if (it == 0) offLabel else context.getString(R.string.settings_kbps, it) }
+        }
+    val seedRatioLabels = remember { SEED_RATIO_CHOICES.map { it.toString() } }
+    val btMaxPeersLabels = remember { BT_MAX_PEERS_CHOICES.map { it.toString() } }
+    val certificateSummary =
+        if (checkCertificate) {
+            stringResource(R.string.settings_check_certificate_summary)
+        } else {
+            stringResource(R.string.settings_check_certificate_warning)
+        }
+    val rpcListenSummary =
+        if (rpcListenAll) {
+            stringResource(R.string.settings_rpc_listen_all_warning)
+        } else {
+            stringResource(R.string.settings_rpc_listen_all_summary)
+        }
     // Like the battery row below: the permission lives in a system screen, so the state is
     // re-read while the page is on screen.
     val notificationsEnabled by produceState(
@@ -181,9 +286,10 @@ fun SettingsScreen(
                         editing = null
                         applyField(field, value)
                     },
+                    singleLine = field != SettingField.Headers,
                     // Any text is a value here, including an empty one (which clears the option);
-                    // the proxy is the one that has a format aria2 would refuse at startup.
-                    isValid = { value -> field != SettingField.Proxy || ProxyUrl.isValid(value) },
+                    // the proxy fields and the port are the ones aria2 would refuse at startup.
+                    isValid = { value -> isValidField(field, value) },
                 )
             }
         },
@@ -239,6 +345,192 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_max_concurrent),
                             summary = stringResource(R.string.settings_max_concurrent_summary),
                             onSelectedIndexChange = { index -> onMaxConcurrentChange(PARALLEL_CHOICES.first + index) },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_split),
+                            summary = stringResource(R.string.settings_split_summary),
+                            items = splitLabels,
+                            selectedIndex = SPLIT_CHOICES.indexOf(split).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = SPLIT_CHOICES[index]
+                                split = value
+                                settings.setSplit(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_max_conn_per_server),
+                            summary = stringResource(R.string.settings_max_conn_per_server_summary),
+                            items = connPerServerLabels,
+                            selectedIndex = CONN_PER_SERVER_CHOICES.indexOf(maxConnPerServer).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = CONN_PER_SERVER_CHOICES[index]
+                                maxConnPerServer = value
+                                settings.setMaxConnectionPerServer(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_min_split_size),
+                            summary = stringResource(R.string.settings_min_split_size_summary),
+                            items = minSplitLabels,
+                            selectedIndex = MIN_SPLIT_CHOICES.indexOf(minSplitMb).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = MIN_SPLIT_CHOICES[index]
+                                minSplitMb = value
+                                settings.setMinSplitSizeMb(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_max_tries),
+                            summary = stringResource(R.string.settings_max_tries_summary),
+                            items = maxTriesLabels,
+                            selectedIndex = MAX_TRIES_CHOICES.indexOf(maxTries).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = MAX_TRIES_CHOICES[index]
+                                maxTries = value
+                                settings.setMaxTries(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_retry_wait),
+                            summary = stringResource(R.string.settings_retry_wait_summary),
+                            items = retryWaitLabels,
+                            selectedIndex = RETRY_WAIT_CHOICES.indexOf(retryWait).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = RETRY_WAIT_CHOICES[index]
+                                retryWait = value
+                                settings.setRetryWaitSeconds(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_connect_timeout),
+                            summary = stringResource(R.string.settings_connect_timeout_summary),
+                            items = timeoutLabels,
+                            selectedIndex = TIMEOUT_CHOICES.indexOf(connectTimeout).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = TIMEOUT_CHOICES[index]
+                                connectTimeout = value
+                                settings.setConnectTimeoutSeconds(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_timeout),
+                            summary = stringResource(R.string.settings_timeout_summary),
+                            items = timeoutLabels,
+                            selectedIndex = TIMEOUT_CHOICES.indexOf(timeout).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = TIMEOUT_CHOICES[index]
+                                timeout = value
+                                settings.setTimeoutSeconds(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_lowest_speed_limit),
+                            summary = stringResource(R.string.settings_lowest_speed_limit_summary),
+                            items = lowestSpeedLabels,
+                            selectedIndex = LOWEST_SPEED_CHOICES.indexOf(lowestSpeed).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = LOWEST_SPEED_CHOICES[index]
+                                lowestSpeed = value
+                                settings.setLowestSpeedLimitKb(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_max_upload_limit),
+                            summary = stringResource(R.string.settings_max_upload_limit_summary),
+                            items = speedLabels,
+                            selectedIndex = SpeedLimits.indexOf(maxUploadLimit),
+                            onSelected = { index ->
+                                val value = SpeedLimits.CHOICES_KB[index]
+                                maxUploadLimit = value
+                                settings.setMaxUploadLimitKb(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_disable_ipv6),
+                            summary = stringResource(R.string.settings_disable_ipv6_summary),
+                            checked = disableIpv6,
+                            onCheckedChange = { value ->
+                                disableIpv6 = value
+                                settings.setDisableIpv6(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_conditional_get),
+                            summary = stringResource(R.string.settings_conditional_get_summary),
+                            checked = conditionalGet,
+                            onCheckedChange = { value ->
+                                conditionalGet = value
+                                settings.setConditionalGet(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_remote_time),
+                            summary = stringResource(R.string.settings_remote_time_summary),
+                            checked = remoteTime,
+                            onCheckedChange = { value ->
+                                remoteTime = value
+                                settings.setRemoteTime(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_accept_gzip),
+                            summary = stringResource(R.string.settings_accept_gzip_summary),
+                            checked = acceptGzip,
+                            onCheckedChange = { value ->
+                                acceptGzip = value
+                                settings.setAcceptGzip(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_check_certificate),
+                            summary = certificateSummary,
+                            checked = checkCertificate,
+                            onCheckedChange = { value ->
+                                checkCertificate = value
+                                settings.setCheckCertificate(value)
+                                onEngineSettingsChanged()
+                            },
                         )
                     }
                     item {
@@ -330,6 +622,81 @@ fun SettingsScreen(
                             onClick = { editing = SettingField.Cookie },
                         )
                     }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_no_proxy),
+                            summary = noProxy.ifBlank { notSet },
+                            onClick = { editing = SettingField.NoProxy },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_http_proxy),
+                            summary = httpProxy.ifBlank { notSet },
+                            onClick = { editing = SettingField.HttpProxy },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_https_proxy),
+                            summary = httpsProxy.ifBlank { notSet },
+                            onClick = { editing = SettingField.HttpsProxy },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_ftp_proxy),
+                            summary = ftpProxy.ifBlank { notSet },
+                            onClick = { editing = SettingField.FtpProxy },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_headers),
+                            summary = headers.lineSequence().firstOrNull { it.isNotBlank() } ?: notSet,
+                            onClick = { editing = SettingField.Headers },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_http_user),
+                            summary = httpUser.ifBlank { notSet },
+                            onClick = { editing = SettingField.HttpUser },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_http_password),
+                            summary = if (httpPassword.isBlank()) notSet else PASSWORD_MASK,
+                            onClick = { editing = SettingField.HttpPassword },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_ftp_user),
+                            summary = ftpUser.ifBlank { notSet },
+                            onClick = { editing = SettingField.FtpUser },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_ftp_password),
+                            summary = if (ftpPassword.isBlank()) notSet else PASSWORD_MASK,
+                            onClick = { editing = SettingField.FtpPassword },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_rpc_listen_all),
+                            summary = rpcListenSummary,
+                            checked = rpcListenAll,
+                            onCheckedChange = { value ->
+                                rpcListenAll = value
+                                settings.setRpcListenAll(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -361,6 +728,53 @@ fun SettingsScreen(
                             title = stringResource(R.string.settings_trackers),
                             summary = trackers.ifBlank { notSet },
                             onClick = { editing = SettingField.Trackers },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_seed_ratio),
+                            summary = stringResource(R.string.settings_seed_ratio_summary),
+                            items = seedRatioLabels,
+                            selectedIndex = SEED_RATIO_CHOICES.indexOf(seedRatio).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = SEED_RATIO_CHOICES[index]
+                                seedRatio = value
+                                settings.setSeedRatio(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        EngineChoiceRow(
+                            title = stringResource(R.string.settings_bt_max_peers),
+                            summary = stringResource(R.string.settings_bt_max_peers_summary),
+                            items = btMaxPeersLabels,
+                            selectedIndex = BT_MAX_PEERS_CHOICES.indexOf(btMaxPeers).coerceAtLeast(0),
+                            onSelected = { index ->
+                                val value = BT_MAX_PEERS_CHOICES[index]
+                                btMaxPeers = value
+                                settings.setBtMaxPeers(value)
+                                onEngineSettingsChanged()
+                            },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_bt_listen_port),
+                            summary = btListenPort,
+                            onClick = { editing = SettingField.BtListenPort },
+                        )
+                    }
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_bt_remove_unselected),
+                            summary = stringResource(R.string.settings_bt_remove_unselected_summary),
+                            checked = btRemoveUnselected,
+                            onCheckedChange = { value ->
+                                btRemoveUnselected = value
+                                settings.setBtRemoveUnselectedFile(value)
+                                onEngineSettingsChanged()
+                            },
                         )
                     }
                 }
@@ -489,7 +903,79 @@ private data class DialogInfo(
 )
 
 /** The text settings, each edited through its own dialog. */
-private enum class SettingField { Proxy, UserAgent, Referer, Cookie, Trackers }
+private enum class SettingField {
+    Proxy,
+    UserAgent,
+    Referer,
+    Cookie,
+    Trackers,
+    NoProxy,
+    HttpProxy,
+    HttpsProxy,
+    FtpProxy,
+    Headers,
+    HttpUser,
+    HttpPassword,
+    FtpUser,
+    FtpPassword,
+    BtListenPort,
+}
+
+/** Shown instead of a saved password; the value itself is never rendered. */
+private const val PASSWORD_MASK = "••••••••"
+
+/** True when [value] is something aria2 accepts for [field]; an empty value clears the option. */
+private fun isValidField(
+    field: SettingField,
+    value: String,
+): Boolean =
+    when (field) {
+        SettingField.Proxy,
+        SettingField.HttpProxy,
+        SettingField.HttpsProxy,
+        SettingField.FtpProxy,
+        -> ProxyUrl.isValid(value)
+        SettingField.BtListenPort -> value.isEmpty() || value.toIntOrNull()?.let { it in 0..65535 } == true
+        else -> true
+    }
+
+/** One dropdown row that persists an aria2 option; [items] are the labels shown in the menu. */
+@Composable
+private fun EngineChoiceRow(
+    title: String,
+    summary: String,
+    items: List<String>,
+    selectedIndex: Int,
+    onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OverlayDropdownPreference(
+        items = items,
+        selectedIndex = selectedIndex,
+        title = title,
+        summary = summary,
+        onSelectedIndexChange = onSelected,
+        modifier = modifier,
+    )
+}
+
+/** One switch row that persists an aria2 option. */
+@Composable
+private fun EngineSwitchRow(
+    title: String,
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SwitchPreference(
+        title = title,
+        summary = summary,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+    )
+}
 
 private fun fieldTitle(field: SettingField): Int =
     when (field) {
@@ -498,6 +984,16 @@ private fun fieldTitle(field: SettingField): Int =
         SettingField.Referer -> R.string.settings_referer
         SettingField.Cookie -> R.string.settings_cookie
         SettingField.Trackers -> R.string.settings_trackers
+        SettingField.NoProxy -> R.string.settings_no_proxy
+        SettingField.HttpProxy -> R.string.settings_http_proxy
+        SettingField.HttpsProxy -> R.string.settings_https_proxy
+        SettingField.FtpProxy -> R.string.settings_ftp_proxy
+        SettingField.Headers -> R.string.settings_headers
+        SettingField.HttpUser -> R.string.settings_http_user
+        SettingField.HttpPassword -> R.string.settings_http_password
+        SettingField.FtpUser -> R.string.settings_ftp_user
+        SettingField.FtpPassword -> R.string.settings_ftp_password
+        SettingField.BtListenPort -> R.string.settings_bt_listen_port
     }
 
 private fun fieldLabel(field: SettingField): Int = fieldTitle(field)
@@ -509,7 +1005,44 @@ private fun fieldSummary(field: SettingField): Int =
         SettingField.Referer -> R.string.settings_referer_summary
         SettingField.Cookie -> R.string.settings_cookie_summary
         SettingField.Trackers -> R.string.settings_trackers_summary
+        SettingField.NoProxy -> R.string.settings_no_proxy_summary
+        SettingField.HttpProxy -> R.string.settings_http_proxy_summary
+        SettingField.HttpsProxy -> R.string.settings_https_proxy_summary
+        SettingField.FtpProxy -> R.string.settings_ftp_proxy_summary
+        SettingField.Headers -> R.string.settings_headers_summary
+        SettingField.HttpUser -> R.string.settings_credentials_summary
+        SettingField.HttpPassword -> R.string.settings_credentials_summary
+        SettingField.FtpUser -> R.string.settings_credentials_summary
+        SettingField.FtpPassword -> R.string.settings_credentials_summary
+        SettingField.BtListenPort -> R.string.settings_bt_listen_port_summary
     }
 
 /** The `seed-time` values offered, in minutes; 0 stops seeding when the data is complete. */
 private val SEED_TIME_CHOICES = listOf(0, 5, 30, 60)
+
+/** `split` choices: connections one download may open. */
+private val SPLIT_CHOICES = listOf(1, 2, 4, 5, 8, 16)
+
+/** `max-connection-per-server` choices. */
+private val CONN_PER_SERVER_CHOICES = listOf(1, 2, 4, 8, 16)
+
+/** `min-split-size` choices in MB. */
+private val MIN_SPLIT_CHOICES = listOf(1, 2, 4, 8, 16, 32)
+
+/** `max-tries` choices; 0 means unlimited. */
+private val MAX_TRIES_CHOICES = listOf(0, 1, 3, 5, 10)
+
+/** `retry-wait` choices in seconds. */
+private val RETRY_WAIT_CHOICES = listOf(0, 5, 10, 30)
+
+/** `connect-timeout` / `timeout` choices in seconds. */
+private val TIMEOUT_CHOICES = listOf(10, 30, 60, 120, 300)
+
+/** `lowest-speed-limit` choices in KB/s; 0 turns the check off. */
+private val LOWEST_SPEED_CHOICES = listOf(0, 1, 10, 50, 100)
+
+/** `seed-ratio` choices. */
+private val SEED_RATIO_CHOICES = listOf(0.5, 1.0, 2.0, 5.0)
+
+/** `bt-max-peers` choices. */
+private val BT_MAX_PEERS_CHOICES = listOf(10, 20, 55, 100, 200)

@@ -34,6 +34,7 @@ fun NameDialog(
     onConfirm: (String) -> Unit,
     modifier: Modifier = Modifier,
     isValid: (String) -> Boolean = { it.isNotBlank() && !it.contains('/') },
+    singleLine: Boolean = true,
 ) {
     var text by remember(initialName) { mutableStateOf(initialName.orEmpty()) }
     val trimmed = text.trim()
@@ -51,7 +52,7 @@ fun NameDialog(
             modifier = Modifier.fillMaxWidth(),
             label = label,
             useLabelAsPlaceholder = true,
-            singleLine = true,
+            singleLine = singleLine,
             isError = trimmed.isNotEmpty() && !isValid(trimmed),
         )
         DialogButtonBar(

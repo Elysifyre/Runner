@@ -323,15 +323,18 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 ### 阶段 12（v0.8「专业底座」）— 引擎能力 + 任务管理（依据 §9 第 1–56 条）
 
 **12.1 依赖**
-- [ ] `okhttp`（WebSocket / HEAD 探测 / 网页探测 / 更新检查）加入 `libs.versions.toml` 与 `app/build.gradle.kts`
-- [ ] `jsoup`（网页链接探测解析）
+- [x] `okhttp`（WebSocket / HEAD 探测 / 网页探测 / 更新检查）加入 `libs.versions.toml` 与 `app/build.gradle.kts`（5.5.1）
+- [x] `jsoup`（网页链接探测解析）（1.24.1）
 
 **12.2 引擎 / 网络全局选项**
-- [ ] `Aria2Options` 增：`split`、`max-connection-per-server`、`min-split-size`、`max-tries`、`retry-wait`、
+- [x] `Aria2Options` 增：`split`、`max-connection-per-server`、`min-split-size`、`max-tries`、`retry-wait`、
       `connect-timeout`、`timeout`、`lowest-speed-limit`、`disable-ipv6`、`conditional-get`、`remote-time`、
       `http-accept-gzip`、`check-certificate`、`max-upload-limit`、`no-proxy`、`http-proxy/https-proxy/ftp-proxy`
-- [ ] `Aria2Settings` 增对应持久化键 + 校验（单测）
-- [ ] 设置页「下载」「网络与 RPC」补齐这些开关 / 输入框；`check-certificate=false` 显示红字警告
+      （另含 headers / HTTP+FTP 认证 / seed-ratio / bt-max-peers / listen-port / bt-remove-unselected-file / rpc-listen-all）
+- [x] `Aria2Settings` 增对应持久化键 + 校验（单测）+ `options()` 构建器；`Aria2ProcessManager` 改走 `settings.options()`，暴露 `settings`
+- [x] 设置页「下载」「网络与 RPC」补齐这些开关 / 输入框；`check-certificate=false` 显示警告文案
+      （红字留给 v0.9 token 审计）；BT 分组补 seed-ratio / bt-max-peers / listen-port / bt-remove-unselected-file；
+      真机验证：新行可见、开关写入 `shared_prefs/aria2.xml` 正常
 
 **12.3 每任务选项**
 - [ ] `AddTaskDialog` 高级区（折叠）：代理、UA、Referer、Cookie、请求头（多行）、认证、校验和（sha256/md5）、
