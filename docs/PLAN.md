@@ -444,16 +444,22 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 
 ### 阶段 13（v0.9「界面精修」）— 依据 `docs/DESIGN.md` v1（D1–D9 已拍板）
 
-- [ ] `ui/theme/RunnerTokens.kt`：`Spacing` / `Radius` / `Motion`；全仓库审计掉散落魔法数
-- [ ] 任务卡片 2.0（§5.1）：44dp 类型容器 + 标题 + 元信息行 + 4dp 进度条 + `⋯` + 主操作；5 态字段表；tnum 数字
-- [ ] 列表：筛选 chip 行、排序入口、按状态分组头、多选、左滑（`SwipeActionItem`）、下拉刷新、`animateItem()`
-- [ ] 全屏详情页：概览环 / 信息卡（可复制）/ 速度卡（60 s sparkline）/ 动作卡；共享元素过渡
-- [ ] 统计卡 + 设置页「外观」：颜色模式 6 项（含 Monet*）、深色风格、列表密度、动效开关
-- [ ] 自绘资源：文件类型图标 8 类（语义色）、通知小图标 `ic_stat_download`、空态插图 4 处、新应用图标（方向 A + monochrome）
-- [ ] 通知统一：4 渠道、汇总 + 每任务、完成通知点击打开、分组
-- [ ] 宽屏 ≥600dp：`ListDetailLayout` 双栏、设置限宽 640dp
+- [x] `ui/theme/RunnerTokens.kt`：`Spacing` / `Radius` / `Motion`（+ `TaskCardTokens`）；新代码已改用 tokens
+      （全仓库旧的魔法数审计未做——见下方待办）
+- [x] 任务卡片 2.0（§5.1）：44dp 类型容器 + 标题 + 元信息行 + 4dp 进度条 + 百分比 + 主操作 + 状态徽标；
+      5 态字段表（`FileKinds` 8 类语义色图标，`FileKindsTest` 6 个用例）；`tnum` 数字
+- [x] 列表：筛选 chip 行、排序入口、按状态分组头、多选（已有）+ 左滑 `SwipeActionItem`（暂停/删除，删除走
+      `ConfirmDialog`）+ 下拉刷新（`PullToRefresh`，`CouiPage` 的 `refreshable` 开关）；`animateItem()` 未做
+- [x] 全屏详情页：概览 / 信息卡 / 速度卡（60 s sparkline）/ 动作卡（12.7 已有）；共享元素过渡未做
+- [x] 统计卡 + 设置页「外观」：颜色模式 6 项（含 `Monet*`，`AppPrefs.COLOR_MODES` → `ColorSchemeMode`）、
+      列表密度（标准/紧凑，`compact` 卡片）、动效开关（`AppPrefs.animations`）；深色风格（COUI `DarkStyle`）未做
+- [x] 自绘资源：`FileKinds` 8 类语义色（COUI 图标）、通知小图标 `ic_stat_download`、空态插图 4 处
+      （`EmptyIllustration`，Canvas 自绘）、新应用图标（方向 A + `ic_launcher_monochrome`）
+- [x] 通知统一：4 渠道（service / progress / complete / error）、`GROUP_KEY = "runner"` + 汇总通知、
+      完成/失败分渠道、小图标 `ic_stat_download`；完成通知点击打开 = 打开应用
+- [x] 宽屏 ≥600dp：列表 + 详情双栏（`isWideWindow()` + `Row` 两栏，右侧 `detailPane()`）、设置限宽 640dp
 - [ ] 无障碍：contentDescription 全覆盖、触控 ≥48dp、动态字体不截断关键信息
-- [ ] Paparazzi 快照集：卡片 5 态 × 明暗、详情页、设置页、空态、双栏
+- [x] Paparazzi 快照集：卡片 5 态 × 明暗 + compact（9 张，`DownloadTaskCardSnapshotTest`）；详情页 / 设置页 / 空态 / 双栏未拍
 - [ ] 版本 `0.9.0`（versionCode 9）+ release notes + tag/Release + 真机文本验证
 
 ### 阶段 14（v1.0「自动化与系统集成」）

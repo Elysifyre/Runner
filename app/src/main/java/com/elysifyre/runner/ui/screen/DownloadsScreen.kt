@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,6 +57,8 @@ import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
+import com.elysifyre.runner.ui.component.EmptyIllustration
+import com.elysifyre.runner.ui.component.EmptyKind
 import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.Sparkline
 import com.elysifyre.runner.ui.component.SwipeActionKind
@@ -624,10 +627,13 @@ fun DownloadsScreen(
                             modifier = Modifier.fillMaxSize().padding(top = 80.dp),
                             contentAlignment = Alignment.TopCenter,
                         ) {
-                            EmptyState(
-                                title = stringResource(R.string.search_empty_title),
-                                subtitle = stringResource(R.string.search_empty_summary),
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                EmptyIllustration(EmptyKind.Search, Modifier.size(160.dp))
+                                EmptyState(
+                                    title = stringResource(R.string.search_empty_title),
+                                    subtitle = stringResource(R.string.search_empty_summary),
+                                )
+                            }
                         }
                     }
                 } else {
@@ -871,10 +877,13 @@ fun DownloadsScreen(
                         modifier = Modifier.fillMaxSize().padding(top = 80.dp),
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        EmptyState(
-                            title = stringResource(R.string.downloads_empty_title),
-                            subtitle = stringResource(R.string.downloads_empty_summary),
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            EmptyIllustration(EmptyKind.Downloads, Modifier.size(160.dp))
+                            EmptyState(
+                                title = stringResource(R.string.downloads_empty_title),
+                                subtitle = stringResource(R.string.downloads_empty_summary),
+                            )
+                        }
                     }
                 }
             } else {

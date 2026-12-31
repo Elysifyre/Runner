@@ -2,8 +2,10 @@ package com.elysifyre.runner.ui.screen
 
 import android.util.Log
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -30,6 +32,8 @@ import com.elysifyre.runner.domain.TaskFilter
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
+import com.elysifyre.runner.ui.component.EmptyIllustration
+import com.elysifyre.runner.ui.component.EmptyKind
 import com.elysifyre.runner.ui.component.NameDialog
 import io.github.suqi8.coui.kmp.basic.EmptyState
 import io.github.suqi8.coui.kmp.basic.Icon
@@ -140,10 +144,13 @@ fun CompletedScreen(
                         modifier = Modifier.fillMaxSize().padding(top = 80.dp),
                         contentAlignment = Alignment.TopCenter,
                     ) {
-                        EmptyState(
-                            title = stringResource(R.string.search_empty_title),
-                            subtitle = stringResource(R.string.search_empty_summary),
-                        )
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            EmptyIllustration(EmptyKind.Search, Modifier.size(160.dp))
+                            EmptyState(
+                                title = stringResource(R.string.search_empty_title),
+                                subtitle = stringResource(R.string.search_empty_summary),
+                            )
+                        }
                     }
                 }
             } else {
@@ -217,10 +224,13 @@ fun CompletedScreen(
                     modifier = Modifier.fillMaxSize().padding(top = 80.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    EmptyState(
-                        title = stringResource(R.string.completed_empty_title),
-                        subtitle = stringResource(R.string.completed_empty_summary),
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyIllustration(EmptyKind.Completed, Modifier.size(160.dp))
+                        EmptyState(
+                            title = stringResource(R.string.completed_empty_title),
+                            subtitle = stringResource(R.string.completed_empty_summary),
+                        )
+                    }
                 }
             }
         } else {
