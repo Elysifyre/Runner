@@ -337,6 +337,12 @@
     <string name="color_mode_monet_dark">Dynamic colour · dark</string>
     <string name="density_standard">Standard</string>
     <string name="density_compact">Compact</string>
+    <string name="settings_dark_style">Dark style</string>
+    <string name="settings_dark_style_summary">How dark the dark theme is: enhanced, medium or gentle</string>
+    <string name="dark_style_follow">Follow system</string>
+    <string name="dark_style_enhanced">Enhanced</string>
+    <string name="dark_style_medium">Medium</string>
+    <string name="dark_style_gentle">Gentle</string>
     <string name="file_kind_video">Video</string>
     <string name="file_kind_audio">Audio</string>
     <string name="file_kind_document">Document</string>

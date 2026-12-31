@@ -65,6 +65,8 @@ fun SettingsScreen(
     onBlurEnabledChange: (Boolean) -> Unit = {},
     colorMode: String = AppPrefs.COLOR_SYSTEM,
     onColorModeChange: (String) -> Unit = {},
+    darkStyle: String = AppPrefs.DARK_STYLE_FOLLOW,
+    onDarkStyleChange: (String) -> Unit = {},
     listDensity: String = AppPrefs.DENSITY_STANDARD,
     onListDensityChange: (String) -> Unit = {},
     animations: Boolean = true,
@@ -284,6 +286,13 @@ fun SettingsScreen(
         listOf(
             stringResource(R.string.density_standard),
             stringResource(R.string.density_compact),
+        )
+    val darkStyleLabels =
+        listOf(
+            stringResource(R.string.dark_style_follow),
+            stringResource(R.string.dark_style_enhanced),
+            stringResource(R.string.dark_style_medium),
+            stringResource(R.string.dark_style_gentle),
         )
     val offLabel = stringResource(R.string.settings_option_off)
     val splitLabels = remember { SPLIT_CHOICES.map { it.toString() } }
@@ -804,6 +813,15 @@ fun SettingsScreen(
                                     if (index == 1) AppPrefs.DENSITY_COMPACT else AppPrefs.DENSITY_STANDARD,
                                 )
                             },
+                        )
+                    }
+                    item {
+                        OverlayDropdownPreference(
+                            items = darkStyleLabels,
+                            selectedIndex = AppPrefs.DARK_STYLES.indexOf(darkStyle).coerceAtLeast(0),
+                            title = stringResource(R.string.settings_dark_style),
+                            summary = stringResource(R.string.settings_dark_style_summary),
+                            onSelectedIndexChange = { index -> onDarkStyleChange(AppPrefs.DARK_STYLES[index]) },
                         )
                     }
                     item {

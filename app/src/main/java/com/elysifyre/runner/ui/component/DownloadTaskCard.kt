@@ -78,13 +78,16 @@ fun DownloadTaskCard(
     val texts = COUITheme.textStyles
     val kind = FileKinds.of(task.name, task.isTorrent)
     val padding = if (compact) TaskCardTokens.compactCardPadding else TaskCardTokens.standardCardPadding
+    val pauseLabel = stringResource(R.string.downloads_action_pause)
+    val deleteLabel = stringResource(R.string.downloads_action_remove)
+    val canPause = task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting
     val swipeActions =
-        remember(task.status) {
+        remember(task.status, pauseLabel, deleteLabel) {
             buildList {
-                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
-                    add(SwipeAction(label = "Pause", icon = COUIIcons.Pause, contentDescription = "Pause"))
+                if (canPause) {
+                    add(SwipeAction(label = pauseLabel, icon = COUIIcons.Pause, contentDescription = pauseLabel))
                 }
-                add(SwipeAction(label = "Delete", icon = COUIIcons.Delete, contentDescription = "Delete"))
+                add(SwipeAction(label = deleteLabel, icon = COUIIcons.Delete, contentDescription = deleteLabel))
             }
         }
     val card: @Composable () -> Unit = {
@@ -109,14 +112,10 @@ fun DownloadTaskCard(
         SwipeActionItem(
             actions = swipeActions,
             onActionClick = { index ->
+                // The action list is [Pause?, Delete]: index 0 is Pause only when the task can pause.
                 val action = swipeActions.getOrNull(index) ?: return@SwipeActionItem
-                if (action.contentDescription ==
-                    "Pause"
-                ) {
-                    onSwipeAction(SwipeActionKind.Pause)
-                } else {
-                    onSwipeAction(SwipeActionKind.Delete)
-                }
+                val isPause = canPause && action.label == pauseLabel
+                onSwipeAction(if (isPause) SwipeActionKind.Pause else SwipeActionKind.Delete)
             },
             modifier = modifier,
         ) {

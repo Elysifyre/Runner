@@ -20,6 +20,7 @@ import com.elysifyre.runner.domain.RunnerLinks
 import com.elysifyre.runner.ui.RunnerApp
 import com.elysifyre.runner.ui.theme.RunnerTheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.DarkStyle
 
 class MainActivity : ComponentActivity() {
     /** A link another app shared into Runner; cleared once the add dialog has taken it. */
@@ -38,8 +39,10 @@ class MainActivity : ComponentActivity() {
             val prefs = remember { AppPrefs(this) }
             var blurEnabled by rememberSaveable { mutableStateOf(true) }
             var colorMode by rememberSaveable { mutableStateOf(prefs.colorMode) }
+            var darkStyle by rememberSaveable { mutableStateOf(prefs.darkStyle) }
             RunnerTheme(
                 darkMode = colorModeOf(colorMode),
+                darkStyle = darkStyleOf(darkStyle),
                 blurEnabled = blurEnabled,
             ) {
                 RunnerApp(
@@ -50,6 +53,11 @@ class MainActivity : ComponentActivity() {
                     onColorModeChange = { mode ->
                         colorMode = mode
                         prefs.colorMode = mode
+                    },
+                    darkStyle = darkStyle,
+                    onDarkStyleChange = { style ->
+                        darkStyle = style
+                        prefs.darkStyle = style
                     },
                     sharedUrl = sharedUrl.value,
                     onSharedUrlHandled = { sharedUrl.value = null },
@@ -91,6 +99,15 @@ class MainActivity : ComponentActivity() {
             AppPrefs.COLOR_MONET_LIGHT -> ColorSchemeMode.MonetLight
             AppPrefs.COLOR_MONET_DARK -> ColorSchemeMode.MonetDark
             else -> ColorSchemeMode.System
+        }
+
+    /** Maps the stored dark-style name (AppPrefs.DARK_STYLE_*) to COUI's [DarkStyle]; null follows the system. */
+    private fun darkStyleOf(style: String): DarkStyle? =
+        when (style) {
+            AppPrefs.DARK_STYLE_ENHANCED -> DarkStyle.Enhanced
+            AppPrefs.DARK_STYLE_MEDIUM -> DarkStyle.Medium
+            AppPrefs.DARK_STYLE_GENTLE -> DarkStyle.Gentle
+            else -> null
         }
 
     /**

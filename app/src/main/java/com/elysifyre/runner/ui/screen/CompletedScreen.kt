@@ -1,4 +1,4 @@
-package com.elysifyre.runner.ui.screen
+﻿package com.elysifyre.runner.ui.screen
 
 import android.util.Log
 import androidx.compose.foundation.layout.Box
@@ -156,6 +156,7 @@ fun CompletedScreen(
             } else {
                 items(matches, key = { "search-${it.gid}" }) { task ->
                     DownloadTaskCard(
+                        modifier = Modifier.animateItem(),
                         task = task,
                         onClick = { detailTarget = task },
                         onCopyLink = { copyLink(task) },
@@ -236,6 +237,7 @@ fun CompletedScreen(
         } else {
             items(snapshot.completed, key = { "done-${it.gid}" }) { task ->
                 DownloadTaskCard(
+                    modifier = Modifier.animateItem(),
                     task = task,
                     onClick = { detailTarget = task },
                     onCopyLink = { copyLink(task) },

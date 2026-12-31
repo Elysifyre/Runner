@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import com.elysifyre.runner.ui.LocalCouiBlurEnabled
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.DarkStyle
 import io.github.suqi8.coui.kmp.theme.ThemeController
 
 /**
@@ -17,10 +18,11 @@ import io.github.suqi8.coui.kmp.theme.ThemeController
 @Composable
 fun RunnerTheme(
     darkMode: ColorSchemeMode = ColorSchemeMode.System,
+    darkStyle: DarkStyle? = null,
     blurEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val controller = remember(darkMode) { ThemeController(darkMode) }
+    val controller = remember(darkMode, darkStyle) { ThemeController(darkMode, darkStyle = darkStyle) }
     CompositionLocalProvider(LocalCouiBlurEnabled provides blurEnabled) {
         COUITheme(controller = controller, content = content)
     }

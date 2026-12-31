@@ -38,6 +38,14 @@ class AppPrefs(
         get() = prefs.getString(KEY_LIST_DENSITY, DENSITY_STANDARD) ?: DENSITY_STANDARD
         set(value) = prefs.edit().putString(KEY_LIST_DENSITY, value).apply()
 
+    /**
+     * ColourOS dark style (docs/DESIGN.md §5.5): `follow`, `enhanced`, `medium` or `gentle`.
+     * `follow` keeps the platform style where there is one (COUI's `DarkStyle?` = null).
+     */
+    var darkStyle: String
+        get() = prefs.getString(KEY_DARK_STYLE, DARK_STYLE_FOLLOW) ?: DARK_STYLE_FOLLOW
+        set(value) = prefs.edit().putString(KEY_DARK_STYLE, value).apply()
+
     /** Whether press/appear animations play (docs/DESIGN.md §6); on by default. */
     var animations: Boolean
         get() = prefs.getBoolean(KEY_ANIMATIONS, true)
@@ -52,6 +60,13 @@ class AppPrefs(
         const val COLOR_MONET_DARK = "monet-dark"
         const val DENSITY_STANDARD = "standard"
         const val DENSITY_COMPACT = "compact"
+        const val DARK_STYLE_FOLLOW = "follow"
+        const val DARK_STYLE_ENHANCED = "enhanced"
+        const val DARK_STYLE_MEDIUM = "medium"
+        const val DARK_STYLE_GENTLE = "gentle"
+
+        /** Every dark style, in the order the appearance setting lists them. */
+        val DARK_STYLES = listOf(DARK_STYLE_FOLLOW, DARK_STYLE_ENHANCED, DARK_STYLE_MEDIUM, DARK_STYLE_GENTLE)
 
         /** Every colour mode, in the order the appearance setting lists them. */
         val COLOR_MODES =
@@ -62,5 +77,6 @@ class AppPrefs(
         private const val KEY_COLOR_MODE = "color_mode"
         private const val KEY_LIST_DENSITY = "list_density"
         private const val KEY_ANIMATIONS = "animations"
+        private const val KEY_DARK_STYLE = "dark_style"
     }
 }

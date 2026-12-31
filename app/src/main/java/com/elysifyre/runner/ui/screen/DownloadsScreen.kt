@@ -639,6 +639,7 @@ fun DownloadsScreen(
                 } else {
                     items(matches, key = { "search-${it.gid}" }) { task ->
                         DownloadTaskCard(
+                            modifier = Modifier.animateItem(),
                             task = task,
                             compact = compact,
                             onClick = { detailTarget = task },
@@ -995,6 +996,7 @@ fun DownloadsScreen(
                     // something to move past in that direction.
                     val waitingIndex = snapshot.waiting.indexOfFirst { it.gid == task.gid }
                     DownloadTaskCard(
+                        modifier = Modifier.animateItem(),
                         task = task,
                         compact = compact,
                         onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
@@ -1054,6 +1056,7 @@ fun DownloadsScreen(
                     }
                     items(failedShown, key = { "failed-${it.gid}" }) { task ->
                         DownloadTaskCard(
+                            modifier = Modifier.animateItem(),
                             task = task,
                             compact = compact,
                             onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),

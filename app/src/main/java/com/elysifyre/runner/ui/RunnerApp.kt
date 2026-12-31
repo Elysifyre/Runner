@@ -50,6 +50,8 @@ fun RunnerApp(
     onBlurEnabledChange: (Boolean) -> Unit = {},
     colorMode: String = AppPrefs.COLOR_SYSTEM,
     onColorModeChange: (String) -> Unit = {},
+    darkStyle: String = AppPrefs.DARK_STYLE_FOLLOW,
+    onDarkStyleChange: (String) -> Unit = {},
     sharedUrl: String? = null,
     onSharedUrlHandled: () -> Unit = {},
     sharedFiles: List<Uri> = emptyList(),
@@ -169,6 +171,8 @@ fun RunnerApp(
                     onBlurEnabledChange = onBlurEnabledChange,
                     colorMode = colorMode,
                     onColorModeChange = onColorModeChange,
+                    darkStyle = darkStyle,
+                    onDarkStyleChange = onDarkStyleChange,
                     listDensity = listDensity,
                     onListDensityChange = { density ->
                         listDensity = density
