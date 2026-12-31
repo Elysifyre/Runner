@@ -1,4 +1,4 @@
-package com.elysifyre.runner.service
+﻿package com.elysifyre.runner.service
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -36,8 +36,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Foreground service that keeps aria2 alive in the background and mirrors its
  * progress in a notification.
  *
- * Two kinds of notification: one summary that the foreground service requires, and — when
- * the setting is on — one per running task, plus a silent-to-noisy result ping when a task
+ * Two kinds of notification: one summary that the foreground service requires, and 鈥?when
+ * the setting is on 鈥?one per running task, plus a silent-to-noisy result ping when a task
  * finishes or fails. It also watches the engine: aria2 dying while the service is alive is
  * restarted with a backoff.
  *
@@ -63,7 +63,7 @@ class DownloadService : Service() {
     /** What the summary notification last said; a poll that changes nothing leaves it alone. */
     private var summarySignature: String? = null
 
-    /** Auto-retry bookkeeping for network failures (docs/PLAN.md §9.3 decision 20). */
+    /** Auto-retry bookkeeping for network failures (docs/PLAN.md 搂9.3 decision 20). */
     private val retryState = AutoRetryState()
 
     /** Traffic totals; created in [onCreate] because it needs a context. */
@@ -154,7 +154,7 @@ class DownloadService : Service() {
             scope.launch {
                 while (isActive) {
                     // An engine that is not running answers no RPC, and an empty snapshot would
-                    // wipe the notifications that are on screen — keep them and restart aria2.
+                    // wipe the notifications that are on screen 鈥?keep them and restart aria2.
                     val alive = runCatching { RunnerEngine.processManager.isRunning() }.getOrDefault(false)
                     if (alive) {
                         resumeScheduled()
@@ -249,8 +249,8 @@ class DownloadService : Service() {
      * Keeps one notification per task that is (or was) downloading in this service's lifetime.
      *
      * Progress lives on a silent channel and is refreshed in place; a finished or failed task
-     * gets a one-off ping on the alerting channel. A task that was never seen running — one
-     * restored from the session as paused — gets nothing until it actually starts.
+     * gets a one-off ping on the alerting channel. A task that was never seen running 鈥?one
+     * restored from the session as paused 鈥?gets nothing until it actually starts.
      */
     private fun updateTaskNotifications(snapshot: DownloadSnapshot) {
         val nm = getSystemService(NotificationManager::class.java)
@@ -311,11 +311,12 @@ class DownloadService : Service() {
     /** One running (or paused) download: name, bytes, speed and a progress bar. */
     private fun buildTaskNotification(task: DownloadTask): Notification =
         NotificationCompat
-            .Builder(this, CHANNEL_TASK_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .Builder(this, CHANNEL_PROGRESS_ID)
+            .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(task.name)
             .setContentText(taskProgressText(task))
             .setContentIntent(openAppIntent())
+            .setGroup(GROUP_KEY)
             .setOngoing(task.status == DownloadStatus.Active)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -371,19 +372,15 @@ class DownloadService : Service() {
                 )
             }
         return NotificationCompat
-            .Builder(this, CHANNEL_RESULT_ID)
-            .setSmallIcon(
-                if (complete) {
-                    android.R.drawable.stat_sys_download_done
-                } else {
-                    android.R.drawable.stat_notify_error
-                },
-            ).setContentTitle(task.name)
+            .Builder(this, if (complete) CHANNEL_COMPLETE_ID else CHANNEL_ERROR_ID)
+            .setSmallIcon(R.drawable.ic_stat_download)
+            .setContentTitle(task.name)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppIntent())
+            .setGroup(GROUP_KEY)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(if (complete) NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
             .build()
     }
 
@@ -465,11 +462,13 @@ class DownloadService : Service() {
             }
 
         return NotificationCompat
-            .Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .Builder(this, CHANNEL_SERVICE_ID)
+            .setSmallIcon(R.drawable.ic_stat_download)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(contentIntent)
+            .setGroup(GROUP_KEY)
+            .setGroupSummary(true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -494,26 +493,33 @@ class DownloadService : Service() {
 
     private fun createChannels() {
         val nm = getSystemService(NotificationManager::class.java)
+        // 4 channels (docs/DESIGN.md §5.7): the service summary, progress (silent), complete, error.
         nm.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ID,
+                CHANNEL_SERVICE_ID,
                 getString(R.string.notif_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )
-        // Progress stays silent; only a finished or failed task is allowed to make a sound.
         nm.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_TASK_ID,
+                CHANNEL_PROGRESS_ID,
                 getString(R.string.notif_channel_tasks),
                 NotificationManager.IMPORTANCE_LOW,
             ),
         )
         nm.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_RESULT_ID,
+                CHANNEL_COMPLETE_ID,
                 getString(R.string.notif_channel_results),
                 NotificationManager.IMPORTANCE_DEFAULT,
+            ),
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ERROR_ID,
+                getString(R.string.notif_channel_error),
+                NotificationManager.IMPORTANCE_HIGH,
             ),
         )
     }
@@ -540,9 +546,13 @@ class DownloadService : Service() {
         /** gid -> when to resume it (elapsedRealtime), set by "retry later". */
         private val scheduledResume = ConcurrentHashMap<String, Long>()
 
-        private const val CHANNEL_ID = "downloads"
-        private const val CHANNEL_TASK_ID = "downloads_tasks"
-        private const val CHANNEL_RESULT_ID = "downloads_results"
+        private const val CHANNEL_SERVICE_ID = "downloads"
+        private const val CHANNEL_PROGRESS_ID = "downloads_tasks"
+        private const val CHANNEL_COMPLETE_ID = "downloads_complete"
+        private const val CHANNEL_ERROR_ID = "downloads_error"
+
+        /** Every Runner notification belongs to one group; the service notification is its summary. */
+        private const val GROUP_KEY = "runner"
         private const val NOTIFICATION_ID = 1
         private const val FIRST_TASK_ID = 2
         private const val PROGRESS_MAX = 100
@@ -565,7 +575,7 @@ class DownloadService : Service() {
         }
 
         /**
-         * Asks the running service to resume [gid] after [delayMs] — the "retry later" action.
+         * Asks the running service to resume [gid] after [delayMs] 鈥?the "retry later" action.
          *
          * The UI and the service live in the same process, so a map is all the hand-off needs.
          */

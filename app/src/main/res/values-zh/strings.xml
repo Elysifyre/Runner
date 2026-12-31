@@ -1,8 +1,8 @@
-<resources>
+﻿<resources>
     <string name="app_name">Runner</string>
 
     <!-- 下载通知 -->
-    <string name="notif_channel_name">下载</string>
+    <string name="notif_channel_name">后台服务</string>
     <string name="notif_idle_title">Runner</string>
     <string name="notif_idle_text">没有进行中的下载</string>
     <string name="notif_downloading_title">正在下载 %1$d 个任务</string>
@@ -11,7 +11,11 @@
     <string name="notif_action_resume">全部开始</string>
     <string name="notif_action_stop">停止</string>
     <string name="notif_channel_tasks">下载进度</string>
-    <string name="notif_channel_results">下载结果</string>
+    <string name="notif_channel_error">下载失败</string>
+    <string name="notif_action_open">打开</string>
+    <string name="detail_none_title">未选择任务</string>
+    <string name="detail_none_summary">在左侧点一个任务查看详情</string>
+    <string name="notif_channel_results">下载完成</string>
     <string name="notif_task_progress">%1$s / %2$s · %3$s</string>
     <string name="notif_task_complete">下载完成 · %1$s</string>
     <string name="notif_task_failed">下载失败 · %1$s</string>

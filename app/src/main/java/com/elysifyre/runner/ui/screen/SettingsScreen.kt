@@ -9,6 +9,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.InfoRow
 import com.elysifyre.runner.ui.component.InfoRowsDialog
 import com.elysifyre.runner.ui.component.NameDialog
+import com.elysifyre.runner.ui.isWideWindow
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.TextButton
@@ -328,7 +330,7 @@ fun SettingsScreen(
 
     CouiPage(
         title = stringResource(R.string.settings_title),
-        modifier = modifier,
+        modifier = modifier.then(if (isWideWindow()) Modifier.widthIn(max = 640.dp) else Modifier),
         topBarStyle = CouiTopBarStyle.SettingsHome,
         bottomBar = bottomBar,
         overlays = {

@@ -1,8 +1,8 @@
-<resources>
+﻿<resources>
     <string name="app_name">Runner</string>
 
     <!-- Download notification -->
-    <string name="notif_channel_name">Downloads</string>
+    <string name="notif_channel_name">Background service</string>
     <string name="notif_idle_title">Runner</string>
     <string name="notif_idle_text">No active downloads</string>
     <string name="notif_downloading_title">Downloading %1$d task(s)</string>
@@ -11,7 +11,11 @@
     <string name="notif_action_resume">Resume all</string>
     <string name="notif_action_stop">Stop</string>
     <string name="notif_channel_tasks">Download progress</string>
-    <string name="notif_channel_results">Finished downloads</string>
+    <string name="notif_channel_error">Download failed</string>
+    <string name="detail_none_title">No task selected</string>
+    <string name="detail_none_summary">Pick a task on the left to see its details</string>
+    <string name="notif_action_open">Open</string>
+    <string name="notif_channel_results">Download finished</string>
     <string name="notif_task_progress">%1$s / %2$s · %3$s</string>
     <string name="notif_task_complete">Downloaded · %1$s</string>
     <string name="notif_task_failed">Failed · %1$s</string>

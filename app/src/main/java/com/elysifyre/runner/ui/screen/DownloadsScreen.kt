@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +60,7 @@ import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.Sparkline
 import com.elysifyre.runner.ui.component.SwipeActionKind
 import com.elysifyre.runner.ui.component.TaskSpeedLimitDialog
+import com.elysifyre.runner.ui.isWideWindow
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.Chip
 import io.github.suqi8.coui.kmp.basic.EmptyState
@@ -368,8 +370,10 @@ fun DownloadsScreen(
         }
 
     // The detail page replaces the whole screen while a task is open; its dialogs live in its
-    // own Scaffold so they keep the page backdrop.
-    if (detailTask != null) {
+    // own Scaffold so they keep the page backdrop. On a wide window the list stays beside the
+    // detail instead (docs/DESIGN.md §5.3 / §7, D9), so the full-screen path is phone-only.
+    val wide = isWideWindow()
+    if (detailTask != null && !wide) {
         val task = detailTask
         TaskDetailScreen(
             task = task,
@@ -501,533 +505,486 @@ fun DownloadsScreen(
             SpeedLimits.CHOICES_KB.map { kb -> ListDialogItem(text = Formatters.speedLimit(kb, unlimitedLabel)) }
         }
 
-    CouiPage(
-        title = stringResource(R.string.downloads_title),
-        modifier = modifier,
-        bottomBar = bottomBar,
-        snackbarHostState = snackbarHostState,
-        listState = pageListState,
-        searchState = searchState,
-        refreshable = true,
-        onRefresh = {
-            scope.launch(Dispatchers.IO) {
-                runCatching { RunnerEngine.repository.snapshot() }
-                    .onFailure { Log.w(TAG, "refresh failed", it) }
-            }
-        },
-        topBarBottomContent = {
-            TopAppBarSearchBar(
-                query = query,
-                onQueryChange = { query = it },
-                expanded = searching,
-                onExpandedChange = {
-                    searching = it
-                    if (!it) query = ""
-                },
-                cancelText = stringResource(R.string.common_cancel),
-                label = stringResource(R.string.search_hint),
-            )
-        },
-        actions = {
-            IconButton(onClick = { showWebLinks = true }) {
-                Icon(
-                    imageVector = COUIIcons.Add,
-                    contentDescription = stringResource(R.string.weblinks_button),
-                    tint = COUITheme.colorScheme.labelPrimary,
-                )
-            }
-            IconButton(onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) }) {
-                Icon(
-                    imageVector = COUIIcons.SelectAll,
-                    contentDescription = stringResource(R.string.import_button),
-                    tint = COUITheme.colorScheme.labelPrimary,
-                )
-            }
-            if (snapshot.running.isNotEmpty()) {
-                IconButton(
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RunnerEngine.repository.pauseAll() }
-                                .onFailure { Log.e(TAG, "pauseAll failed", it) }
-                        }
+    // On a wide window (≥600dp) the list and the open task sit side by side
+    // (docs/DESIGN.md §5.3 / §7, D9); on a phone the detail replaces the list.
+
+    @Composable
+    fun listPage(pageModifier: Modifier) {
+        // The list half of the wide layout and the whole page on a phone: same content.
+        CouiPage(
+            title = stringResource(R.string.downloads_title),
+            modifier = pageModifier,
+            bottomBar = bottomBar,
+            snackbarHostState = snackbarHostState,
+            listState = pageListState,
+            searchState = searchState,
+            refreshable = true,
+            onRefresh = {
+                scope.launch(Dispatchers.IO) {
+                    runCatching { RunnerEngine.repository.snapshot() }
+                        .onFailure { Log.w(TAG, "refresh failed", it) }
+                }
+            },
+            topBarBottomContent = {
+                TopAppBarSearchBar(
+                    query = query,
+                    onQueryChange = { query = it },
+                    expanded = searching,
+                    onExpandedChange = {
+                        searching = it
+                        if (!it) query = ""
                     },
-                ) {
-                    Icon(
-                        imageVector = COUIIcons.Pause,
-                        contentDescription = stringResource(R.string.downloads_pause_all),
-                        tint = COUITheme.colorScheme.labelPrimary,
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RunnerEngine.repository.unpauseAll() }
-                                .onFailure { Log.e(TAG, "unpauseAll failed", it) }
-                        }
-                    },
-                ) {
-                    Icon(
-                        imageVector = COUIIcons.Play,
-                        contentDescription = stringResource(R.string.downloads_resume_all),
-                        tint = COUITheme.colorScheme.labelPrimary,
-                    )
-                }
-            }
-            IconButton(onClick = { showSortDialog = true }) {
-                Icon(
-                    imageVector = COUIIcons.Sort,
-                    contentDescription = stringResource(R.string.downloads_sort),
-                    tint = COUITheme.colorScheme.labelPrimary,
+                    cancelText = stringResource(R.string.common_cancel),
+                    label = stringResource(R.string.search_hint),
                 )
-            }
-            if (selecting) {
-                IconButton(onClick = { clearSelection() }) {
+            },
+            actions = {
+                IconButton(onClick = { showWebLinks = true }) {
                     Icon(
-                        imageVector = COUIIcons.Close,
-                        contentDescription = stringResource(R.string.downloads_select_cancel),
+                        imageVector = COUIIcons.Add,
+                        contentDescription = stringResource(R.string.weblinks_button),
                         tint = COUITheme.colorScheme.labelPrimary,
                     )
                 }
-            } else {
-                IconButton(onClick = { selecting = true }) {
+                IconButton(onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) }) {
                     Icon(
                         imageVector = COUIIcons.SelectAll,
-                        contentDescription = stringResource(R.string.downloads_select),
+                        contentDescription = stringResource(R.string.import_button),
                         tint = COUITheme.colorScheme.labelPrimary,
                     )
                 }
-            }
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(
-                    imageVector = COUIIcons.Add,
-                    contentDescription = stringResource(R.string.downloads_add),
+                if (snapshot.running.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching { RunnerEngine.repository.pauseAll() }
+                                    .onFailure { Log.e(TAG, "pauseAll failed", it) }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = COUIIcons.Pause,
+                            contentDescription = stringResource(R.string.downloads_pause_all),
+                            tint = COUITheme.colorScheme.labelPrimary,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching { RunnerEngine.repository.unpauseAll() }
+                                    .onFailure { Log.e(TAG, "unpauseAll failed", it) }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = COUIIcons.Play,
+                            contentDescription = stringResource(R.string.downloads_resume_all),
+                            tint = COUITheme.colorScheme.labelPrimary,
+                        )
+                    }
+                }
+                IconButton(onClick = { showSortDialog = true }) {
+                    Icon(
+                        imageVector = COUIIcons.Sort,
+                        contentDescription = stringResource(R.string.downloads_sort),
+                        tint = COUITheme.colorScheme.labelPrimary,
+                    )
+                }
+                if (selecting) {
+                    IconButton(onClick = { clearSelection() }) {
+                        Icon(
+                            imageVector = COUIIcons.Close,
+                            contentDescription = stringResource(R.string.downloads_select_cancel),
+                            tint = COUITheme.colorScheme.labelPrimary,
+                        )
+                    }
+                } else {
+                    IconButton(onClick = { selecting = true }) {
+                        Icon(
+                            imageVector = COUIIcons.SelectAll,
+                            contentDescription = stringResource(R.string.downloads_select),
+                            tint = COUITheme.colorScheme.labelPrimary,
+                        )
+                    }
+                }
+            },
+            floatingActionButton = {
+                FloatingActionButton(onClick = { showAddDialog = true }) {
+                    Icon(
+                        imageVector = COUIIcons.Add,
+                        contentDescription = stringResource(R.string.downloads_add),
+                    )
+                }
+            },
+            searchResults = {
+                val matches = TaskFilter.matching(snapshot.running + snapshot.failed, query)
+                if (matches.isEmpty()) {
+                    item(key = "search_empty") {
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(top = 80.dp),
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            EmptyState(
+                                title = stringResource(R.string.search_empty_title),
+                                subtitle = stringResource(R.string.search_empty_summary),
+                            )
+                        }
+                    }
+                } else {
+                    items(matches, key = { "search-${it.gid}" }) { task ->
+                        DownloadTaskCard(
+                            task = task,
+                            compact = compact,
+                            onClick = { detailTarget = task },
+                            onSwipeAction = { action ->
+                                when (action) {
+                                    SwipeActionKind.Pause ->
+                                        taskAction(
+                                            task,
+                                            "pause",
+                                        ) { RunnerEngine.repository.pause(task.gid) }
+                                    SwipeActionKind.Delete -> swipeDeleteTarget = task
+                                }
+                            },
+                            onPause =
+                                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                                    { taskAction(task, "pause") { RunnerEngine.repository.pause(task.gid) } }
+                                } else {
+                                    null
+                                },
+                            onResume =
+                                if (task.status == DownloadStatus.Paused) {
+                                    { taskAction(task, "unpause") { RunnerEngine.repository.unpause(task.gid) } }
+                                } else {
+                                    null
+                                },
+                            onRetry =
+                                if (task.status == DownloadStatus.Error) {
+                                    { taskAction(task, "retry") { RunnerEngine.repository.retry(task) } }
+                                } else {
+                                    null
+                                },
+                            onCopyLink = { copyLink(task) },
+                            onRemove = {
+                                if (task.status == DownloadStatus.Error) {
+                                    taskAction(task, "remove") { RunnerEngine.repository.removeCompleted(task.gid) }
+                                } else {
+                                    taskAction(task, "remove") { RunnerEngine.repository.remove(task.gid) }
+                                }
+                            },
+                        )
+                    }
+                }
+            },
+            overlays = {
+                WebLinksDialog(
+                    show = showWebLinks,
+                    links = webLinks,
+                    fetching = webLinksFetching,
+                    failed = webLinksFailed,
+                    onDismiss = {
+                        showWebLinks = false
+                        webLinks = null
+                        webLinksFailed = false
+                    },
+                    onFetch = { url ->
+                        webLinksFetching = true
+                        webLinksFailed = false
+                        webLinks = null
+                        scope.launch {
+                            val found =
+                                withContext(Dispatchers.IO) {
+                                    runCatching { WebPages.fetchLinks(url) }.getOrNull()
+                                }
+                            webLinksFetching = false
+                            webLinksFailed = found == null
+                            webLinks = found
+                        }
+                    },
+                    onAdd = { links ->
+                        showWebLinks = false
+                        webLinks = null
+                        val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
+                        val fresh = links.filterNot { it in known }
+                        if (fresh.isEmpty()) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
+                            }
+                        } else {
+                            addWithEngine(fresh.joinToString(" ")) {
+                                fresh.forEach { url -> RunnerEngine.repository.addUri(url) }
+                            }
+                        }
+                    },
                 )
-            }
-        },
-        searchResults = {
-            val matches = TaskFilter.matching(snapshot.running + snapshot.failed, query)
-            if (matches.isEmpty()) {
-                item(key = "search_empty") {
+                AddTaskDialog(
+                    show = showAddDialog,
+                    onDismiss = {
+                        showAddDialog = false
+                        prefill = null
+                    },
+                    onConfirm = { links, options ->
+                        showAddDialog = false
+                        prefill = null
+                        // A link that is already in the list (running, waiting, finished or failed) is
+                        // skipped instead of being added twice.
+                        val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
+                        val fresh = links.filterNot { it in known }
+                        if (fresh.isEmpty()) {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
+                            }
+                        } else {
+                            addWithEngine(fresh.joinToString(" ")) {
+                                // One addUri per link: several URIs in one call are mirrors of one file.
+                                val magnetGid =
+                                    fresh
+                                        .firstOrNull { TorrentSelection.isMagnet(it) }
+                                        ?.let { url -> RunnerEngine.repository.addUri(url, options) }
+                                fresh.filterNot { TorrentSelection.isMagnet(it) }.forEach { url ->
+                                    RunnerEngine.repository.addUri(url, options)
+                                }
+                                // A magnet link's files are unknown until aria2 fetches the metadata;
+                                // open the picker on the task and wait for it.
+                                if (magnetGid != null) scope.launch { openTorrentPicker(magnetGid) }
+                            }
+                        }
+                    },
+                    prefill = prefill,
+                    onFilePicked = { uri ->
+                        showAddDialog = false
+                        addPickedFile(uri)
+                    },
+                )
+                TaskDialogs(
+                    renameTarget = renameTarget,
+                    speedLimitTarget = speedLimitTarget,
+                    tagTargets = tagTargets,
+                    onRenameDismiss = { renameTarget = null },
+                    onRenameConfirm = { task, newName ->
+                        renameTarget = null
+                        renameDownload(task, newName)
+                    },
+                    onSpeedLimitDismiss = { speedLimitTarget = null },
+                    onSpeedLimitSelect = { task, kb ->
+                        speedLimitTarget = null
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
+                                .onFailure { Log.e(TAG, "speed limit failed for ${task.gid}", it) }
+                        }
+                    },
+                    onTagDismiss = { tagTargets = null },
+                    onTagConfirm = { targets, value ->
+                        tagTargets = null
+                        scope.launch(Dispatchers.IO) {
+                            targets.forEach { tagStore.setTag(it.gid, value) }
+                        }
+                        clearSelection()
+                    },
+                )
+                TorrentFilesDialog(
+                    show = torrentPickerGid != null,
+                    files = torrentPickerFiles,
+                    metadataReady = torrentPickerReady,
+                    taskName = torrentPickerName,
+                    onDismiss = { torrentPickerGid = null },
+                    onConfirm = { indices ->
+                        val gid = torrentPickerGid ?: return@TorrentFilesDialog
+                        val selectFile = TorrentSelection.selectFileFor(torrentPickerFiles, indices)
+                        torrentPickerGid = null
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                if (selectFile.isNotEmpty()) {
+                                    RunnerEngine.repository.changeOption(gid, mapOf("select-file" to selectFile))
+                                }
+                                // The rest of the torrent's files stay behind as empty placeholders
+                                // unless aria2 is told to delete them.
+                                RunnerEngine.repository.removeUnselectedTorrentFiles(gid)
+                            }.onFailure { Log.w(TAG, "select-file failed for $gid", it) }
+                        }
+                    },
+                )
+                OverlaySingleChoiceDialog(
+                    show = showSortDialog,
+                    items = sortItems,
+                    selectedIndex = SortOrder.entries.indexOf(sortOrder),
+                    onSelectedIndexChange = { index ->
+                        sortOrder = SortOrder.entries[index]
+                        showSortDialog = false
+                    },
+                    title = stringResource(R.string.downloads_sort),
+                    onDismissRequest = { showSortDialog = false },
+                )
+                OverlaySingleChoiceDialog(
+                    show = batchSpeedLimit,
+                    items = batchSpeedItems,
+                    selectedIndex = 0,
+                    onSelectedIndexChange = { index ->
+                        batchSpeedLimit = false
+                        val kb = SpeedLimits.CHOICES_KB[index]
+                        batch("batch speed limit") { task -> RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
+                        clearSelection()
+                    },
+                    title = stringResource(R.string.downloads_batch_speed_limit),
+                    onDismissRequest = { batchSpeedLimit = false },
+                )
+                ConfirmDialog(
+                    show = swipeDeleteTarget != null,
+                    title = stringResource(R.string.downloads_action_remove),
+                    summary =
+                        stringResource(
+                            R.string.downloads_swipe_delete_summary,
+                            swipeDeleteTarget?.name.orEmpty(),
+                        ),
+                    confirmText = stringResource(R.string.downloads_action_remove),
+                    onDismiss = { swipeDeleteTarget = null },
+                    onConfirm = {
+                        val target = swipeDeleteTarget ?: return@ConfirmDialog
+                        swipeDeleteTarget = null
+                        if (target.status == DownloadStatus.Error) {
+                            taskAction(target, "remove") { RunnerEngine.repository.removeCompleted(target.gid) }
+                        } else {
+                            taskAction(target, "remove") { RunnerEngine.repository.remove(target.gid) }
+                        }
+                    },
+                )
+                ConfirmDialog(
+                    show = confirmClearFailed,
+                    title = stringResource(R.string.downloads_clear_failed_title),
+                    summary = stringResource(R.string.downloads_clear_failed_summary),
+                    confirmText = stringResource(R.string.downloads_clear_failed_title),
+                    onDismiss = { confirmClearFailed = false },
+                    onConfirm = {
+                        confirmClearFailed = false
+                        val gids = snapshot.failed.map { it.gid }
+                        scope.launch(Dispatchers.IO) {
+                            runCatching { RunnerEngine.repository.removeCompleted(gids) }
+                                .onFailure { Log.e(TAG, "could not clear the failed list", it) }
+                        }
+                    },
+                )
+            },
+        ) {
+            if (snapshot.running.isEmpty() && snapshot.failed.isEmpty()) {
+                item(key = "empty") {
                     Box(
                         modifier = Modifier.fillMaxSize().padding(top = 80.dp),
                         contentAlignment = Alignment.TopCenter,
                     ) {
                         EmptyState(
-                            title = stringResource(R.string.search_empty_title),
-                            subtitle = stringResource(R.string.search_empty_summary),
+                            title = stringResource(R.string.downloads_empty_title),
+                            subtitle = stringResource(R.string.downloads_empty_summary),
                         )
                     }
                 }
             } else {
-                items(matches, key = { "search-${it.gid}" }) { task ->
-                    DownloadTaskCard(
-                        task = task,
-                        compact = compact,
-                        onClick = { detailTarget = task },
-                        onSwipeAction = { action ->
-                            when (action) {
-                                SwipeActionKind.Pause ->
-                                    taskAction(
-                                        task,
-                                        "pause",
-                                    ) { RunnerEngine.repository.pause(task.gid) }
-                                SwipeActionKind.Delete -> swipeDeleteTarget = task
+                item(key = "stats_card") {
+                    val stats = statsStore.current()
+                    Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text =
+                                        stringResource(
+                                            R.string.stats_today,
+                                            Formatters.bytes(stats.todayDown),
+                                            Formatters.bytes(stats.todayUp),
+                                        ),
+                                    color = COUITheme.colorScheme.labelPrimary,
+                                    style = COUITheme.textStyles.bodyM,
+                                )
+                                Text(
+                                    text =
+                                        stringResource(
+                                            R.string.stats_total,
+                                            Formatters.bytes(stats.totalDown),
+                                            Formatters.bytes(stats.totalUp),
+                                        ),
+                                    color = COUITheme.colorScheme.labelSecondary,
+                                    style = COUITheme.textStyles.bodyS,
+                                )
                             }
-                        },
-                        onPause =
-                            if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
-                                { taskAction(task, "pause") { RunnerEngine.repository.pause(task.gid) } }
-                            } else {
-                                null
-                            },
-                        onResume =
-                            if (task.status == DownloadStatus.Paused) {
-                                { taskAction(task, "unpause") { RunnerEngine.repository.unpause(task.gid) } }
-                            } else {
-                                null
-                            },
-                        onRetry =
-                            if (task.status == DownloadStatus.Error) {
-                                { taskAction(task, "retry") { RunnerEngine.repository.retry(task) } }
-                            } else {
-                                null
-                            },
-                        onCopyLink = { copyLink(task) },
-                        onRemove = {
-                            if (task.status == DownloadStatus.Error) {
-                                taskAction(task, "remove") { RunnerEngine.repository.removeCompleted(task.gid) }
-                            } else {
-                                taskAction(task, "remove") { RunnerEngine.repository.remove(task.gid) }
-                            }
-                        },
-                    )
+                            Sparkline(
+                                values = speedHistory,
+                                modifier = Modifier.width(96.dp).height(32.dp),
+                            )
+                        }
+                    }
                 }
-            }
-        },
-        overlays = {
-            WebLinksDialog(
-                show = showWebLinks,
-                links = webLinks,
-                fetching = webLinksFetching,
-                failed = webLinksFailed,
-                onDismiss = {
-                    showWebLinks = false
-                    webLinks = null
-                    webLinksFailed = false
-                },
-                onFetch = { url ->
-                    webLinksFetching = true
-                    webLinksFailed = false
-                    webLinks = null
-                    scope.launch {
-                        val found =
-                            withContext(Dispatchers.IO) {
-                                runCatching { WebPages.fetchLinks(url) }.getOrNull()
-                            }
-                        webLinksFetching = false
-                        webLinksFailed = found == null
-                        webLinks = found
-                    }
-                },
-                onAdd = { links ->
-                    showWebLinks = false
-                    webLinks = null
-                    val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
-                    val fresh = links.filterNot { it in known }
-                    if (fresh.isEmpty()) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
-                        }
-                    } else {
-                        addWithEngine(fresh.joinToString(" ")) {
-                            fresh.forEach { url -> RunnerEngine.repository.addUri(url) }
-                        }
-                    }
-                },
-            )
-            AddTaskDialog(
-                show = showAddDialog,
-                onDismiss = {
-                    showAddDialog = false
-                    prefill = null
-                },
-                onConfirm = { links, options ->
-                    showAddDialog = false
-                    prefill = null
-                    // A link that is already in the list (running, waiting, finished or failed) is
-                    // skipped instead of being added twice.
-                    val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
-                    val fresh = links.filterNot { it in known }
-                    if (fresh.isEmpty()) {
-                        scope.launch {
-                            snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
-                        }
-                    } else {
-                        addWithEngine(fresh.joinToString(" ")) {
-                            // One addUri per link: several URIs in one call are mirrors of one file.
-                            val magnetGid =
-                                fresh
-                                    .firstOrNull { TorrentSelection.isMagnet(it) }
-                                    ?.let { url -> RunnerEngine.repository.addUri(url, options) }
-                            fresh.filterNot { TorrentSelection.isMagnet(it) }.forEach { url ->
-                                RunnerEngine.repository.addUri(url, options)
-                            }
-                            // A magnet link's files are unknown until aria2 fetches the metadata;
-                            // open the picker on the task and wait for it.
-                            if (magnetGid != null) scope.launch { openTorrentPicker(magnetGid) }
-                        }
-                    }
-                },
-                prefill = prefill,
-                onFilePicked = { uri ->
-                    showAddDialog = false
-                    addPickedFile(uri)
-                },
-            )
-            TaskDialogs(
-                renameTarget = renameTarget,
-                speedLimitTarget = speedLimitTarget,
-                tagTargets = tagTargets,
-                onRenameDismiss = { renameTarget = null },
-                onRenameConfirm = { task, newName ->
-                    renameTarget = null
-                    renameDownload(task, newName)
-                },
-                onSpeedLimitDismiss = { speedLimitTarget = null },
-                onSpeedLimitSelect = { task, kb ->
-                    speedLimitTarget = null
-                    scope.launch(Dispatchers.IO) {
-                        runCatching { RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
-                            .onFailure { Log.e(TAG, "speed limit failed for ${task.gid}", it) }
-                    }
-                },
-                onTagDismiss = { tagTargets = null },
-                onTagConfirm = { targets, value ->
-                    tagTargets = null
-                    scope.launch(Dispatchers.IO) {
-                        targets.forEach { tagStore.setTag(it.gid, value) }
-                    }
-                    clearSelection()
-                },
-            )
-            TorrentFilesDialog(
-                show = torrentPickerGid != null,
-                files = torrentPickerFiles,
-                metadataReady = torrentPickerReady,
-                taskName = torrentPickerName,
-                onDismiss = { torrentPickerGid = null },
-                onConfirm = { indices ->
-                    val gid = torrentPickerGid ?: return@TorrentFilesDialog
-                    val selectFile = TorrentSelection.selectFileFor(torrentPickerFiles, indices)
-                    torrentPickerGid = null
-                    scope.launch(Dispatchers.IO) {
-                        runCatching {
-                            if (selectFile.isNotEmpty()) {
-                                RunnerEngine.repository.changeOption(gid, mapOf("select-file" to selectFile))
-                            }
-                            // The rest of the torrent's files stay behind as empty placeholders
-                            // unless aria2 is told to delete them.
-                            RunnerEngine.repository.removeUnselectedTorrentFiles(gid)
-                        }.onFailure { Log.w(TAG, "select-file failed for $gid", it) }
-                    }
-                },
-            )
-            OverlaySingleChoiceDialog(
-                show = showSortDialog,
-                items = sortItems,
-                selectedIndex = SortOrder.entries.indexOf(sortOrder),
-                onSelectedIndexChange = { index ->
-                    sortOrder = SortOrder.entries[index]
-                    showSortDialog = false
-                },
-                title = stringResource(R.string.downloads_sort),
-                onDismissRequest = { showSortDialog = false },
-            )
-            OverlaySingleChoiceDialog(
-                show = batchSpeedLimit,
-                items = batchSpeedItems,
-                selectedIndex = 0,
-                onSelectedIndexChange = { index ->
-                    batchSpeedLimit = false
-                    val kb = SpeedLimits.CHOICES_KB[index]
-                    batch("batch speed limit") { task -> RunnerEngine.repository.setTaskSpeedLimit(task.gid, kb) }
-                    clearSelection()
-                },
-                title = stringResource(R.string.downloads_batch_speed_limit),
-                onDismissRequest = { batchSpeedLimit = false },
-            )
-            ConfirmDialog(
-                show = swipeDeleteTarget != null,
-                title = stringResource(R.string.downloads_action_remove),
-                summary = stringResource(R.string.downloads_swipe_delete_summary, swipeDeleteTarget?.name.orEmpty()),
-                confirmText = stringResource(R.string.downloads_action_remove),
-                onDismiss = { swipeDeleteTarget = null },
-                onConfirm = {
-                    val target = swipeDeleteTarget ?: return@ConfirmDialog
-                    swipeDeleteTarget = null
-                    if (target.status == DownloadStatus.Error) {
-                        taskAction(target, "remove") { RunnerEngine.repository.removeCompleted(target.gid) }
-                    } else {
-                        taskAction(target, "remove") { RunnerEngine.repository.remove(target.gid) }
-                    }
-                },
-            )
-            ConfirmDialog(
-                show = confirmClearFailed,
-                title = stringResource(R.string.downloads_clear_failed_title),
-                summary = stringResource(R.string.downloads_clear_failed_summary),
-                confirmText = stringResource(R.string.downloads_clear_failed_title),
-                onDismiss = { confirmClearFailed = false },
-                onConfirm = {
-                    confirmClearFailed = false
-                    val gids = snapshot.failed.map { it.gid }
-                    scope.launch(Dispatchers.IO) {
-                        runCatching { RunnerEngine.repository.removeCompleted(gids) }
-                            .onFailure { Log.e(TAG, "could not clear the failed list", it) }
-                    }
-                },
-            )
-        },
-    ) {
-        if (snapshot.running.isEmpty() && snapshot.failed.isEmpty()) {
-            item(key = "empty") {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(top = 80.dp),
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    EmptyState(
-                        title = stringResource(R.string.downloads_empty_title),
-                        subtitle = stringResource(R.string.downloads_empty_summary),
-                    )
-                }
-            }
-        } else {
-            item(key = "stats_card") {
-                val stats = statsStore.current()
-                Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp)) {
+                item(key = "filter_row") {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text =
-                                    stringResource(
-                                        R.string.stats_today,
-                                        Formatters.bytes(stats.todayDown),
-                                        Formatters.bytes(stats.todayUp),
-                                    ),
-                                color = COUITheme.colorScheme.labelPrimary,
-                                style = COUITheme.textStyles.bodyM,
-                            )
-                            Text(
-                                text =
-                                    stringResource(
-                                        R.string.stats_total,
-                                        Formatters.bytes(stats.totalDown),
-                                        Formatters.bytes(stats.totalUp),
-                                    ),
-                                color = COUITheme.colorScheme.labelSecondary,
-                                style = COUITheme.textStyles.bodyS,
-                            )
-                        }
-                        Sparkline(
-                            values = speedHistory,
-                            modifier = Modifier.width(96.dp).height(32.dp),
+                        Chip(
+                            selected = statusFilter == StatusFilter.All,
+                            onClick = { statusFilter = StatusFilter.All },
+                            label = stringResource(R.string.downloads_filter_all),
+                        )
+                        Chip(
+                            selected = statusFilter == StatusFilter.Running,
+                            onClick = { statusFilter = StatusFilter.Running },
+                            label = stringResource(R.string.downloads_filter_running),
+                        )
+                        Chip(
+                            selected = statusFilter == StatusFilter.Failed,
+                            onClick = { statusFilter = StatusFilter.Failed },
+                            label = stringResource(R.string.downloads_filter_failed),
                         )
                     }
                 }
-            }
-            item(key = "filter_row") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Chip(
-                        selected = statusFilter == StatusFilter.All,
-                        onClick = { statusFilter = StatusFilter.All },
-                        label = stringResource(R.string.downloads_filter_all),
-                    )
-                    Chip(
-                        selected = statusFilter == StatusFilter.Running,
-                        onClick = { statusFilter = StatusFilter.Running },
-                        label = stringResource(R.string.downloads_filter_running),
-                    )
-                    Chip(
-                        selected = statusFilter == StatusFilter.Failed,
-                        onClick = { statusFilter = StatusFilter.Failed },
-                        label = stringResource(R.string.downloads_filter_failed),
-                    )
-                }
-            }
-            if (selecting) {
-                item(key = "batch_row") {
-                    BatchActionBar(
-                        count = selectedGids.size,
-                        onPause = {
-                            batch("batch pause") { task ->
-                                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
-                                    RunnerEngine.repository.pause(task.gid)
+                if (selecting) {
+                    item(key = "batch_row") {
+                        BatchActionBar(
+                            count = selectedGids.size,
+                            onPause = {
+                                batch("batch pause") { task ->
+                                    if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                                        RunnerEngine.repository.pause(task.gid)
+                                    }
                                 }
-                            }
-                            clearSelection()
-                        },
-                        onResume = {
-                            batch("batch resume") { task ->
-                                if (task.status == DownloadStatus.Paused) RunnerEngine.repository.unpause(task.gid)
-                            }
-                            clearSelection()
-                        },
-                        onDelete = {
-                            batch("batch delete") { task ->
-                                if (task.status == DownloadStatus.Error) {
-                                    RunnerEngine.repository.removeCompleted(task.gid)
-                                } else {
-                                    RunnerEngine.repository.remove(task.gid)
+                                clearSelection()
+                            },
+                            onResume = {
+                                batch("batch resume") { task ->
+                                    if (task.status == DownloadStatus.Paused) RunnerEngine.repository.unpause(task.gid)
                                 }
-                            }
-                            clearSelection()
-                        },
-                        onSpeedLimit = { batchSpeedLimit = true },
-                        onTag = {
-                            tagTargets =
-                                (snapshot.running + snapshot.failed).filter { it.gid in selectedGids }
-                        },
-                    )
+                                clearSelection()
+                            },
+                            onDelete = {
+                                batch("batch delete") { task ->
+                                    if (task.status == DownloadStatus.Error) {
+                                        RunnerEngine.repository.removeCompleted(task.gid)
+                                    } else {
+                                        RunnerEngine.repository.remove(task.gid)
+                                    }
+                                }
+                                clearSelection()
+                            },
+                            onSpeedLimit = { batchSpeedLimit = true },
+                            onTag = {
+                                tagTargets =
+                                    (snapshot.running + snapshot.failed).filter { it.gid in selectedGids }
+                            },
+                        )
+                    }
                 }
-            }
-            val runningShown = ordered(snapshot.running)
-            if (runningShown.isNotEmpty()) {
-                item(key = "running_header") {
-                    PreferenceCategory(title = stringResource(R.string.downloads_section_running, runningShown.size))
+                val runningShown = ordered(snapshot.running)
+                if (runningShown.isNotEmpty()) {
+                    item(key = "running_header") {
+                        PreferenceCategory(
+                            title = stringResource(R.string.downloads_section_running, runningShown.size),
+                        )
+                    }
                 }
-            }
-            items(runningShown, key = { "running-${it.gid}" }) { task ->
-                // Only a waiting download has a place in the queue, and only if there is
-                // something to move past in that direction.
-                val waitingIndex = snapshot.waiting.indexOfFirst { it.gid == task.gid }
-                DownloadTaskCard(
-                    task = task,
-                    compact = compact,
-                    onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
-                    onLongPress = { toggleSelection(task) },
-                    selectable = selecting,
-                    selected = task.gid in selectedGids,
-                    onSwipeAction = { action ->
-                        when (action) {
-                            SwipeActionKind.Pause ->
-                                taskAction(
-                                    task,
-                                    "pause",
-                                ) { RunnerEngine.repository.pause(task.gid) }
-                            SwipeActionKind.Delete -> swipeDeleteTarget = task
-                        }
-                    },
-                    onMoveUp = if (waitingIndex > 0) ({ moveInQueue(task.gid, -1) }) else null,
-                    onMoveDown =
-                        if (waitingIndex >= 0 && waitingIndex < snapshot.waiting.lastIndex) {
-                            ({ moveInQueue(task.gid, +1) })
-                        } else {
-                            null
-                        },
-                    onPause = {
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RunnerEngine.repository.pause(task.gid) }
-                                .onFailure { Log.e(TAG, "pause failed for ${task.gid}", it) }
-                        }
-                    },
-                    onResume = {
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RunnerEngine.repository.unpause(task.gid) }
-                                .onFailure { Log.e(TAG, "unpause failed for ${task.gid}", it) }
-                        }
-                    },
-                    onCopyLink = { copyLink(task) },
-                    onRemove = {
-                        scope.launch(Dispatchers.IO) {
-                            runCatching { RunnerEngine.repository.remove(task.gid) }
-                                .onFailure { Log.e(TAG, "remove failed for ${task.gid}", it) }
-                        }
-                    },
-                )
-            }
-            val failedShown = ordered(snapshot.failed)
-            if (failedShown.isNotEmpty()) {
-                item(key = "failed_header") {
-                    PreferenceCategory(
-                        title = stringResource(R.string.downloads_section_failed_count, failedShown.size),
-                        endWidget = {
-                            TextButton(
-                                text = stringResource(R.string.downloads_clear_failed),
-                                onClick = { confirmClearFailed = true },
-                            )
-                        },
-                    )
-                }
-                items(failedShown, key = { "failed-${it.gid}" }) { task ->
+                items(runningShown, key = { "running-${it.gid}" }) { task ->
+                    // Only a waiting download has a place in the queue, and only if there is
+                    // something to move past in that direction.
+                    val waitingIndex = snapshot.waiting.indexOfFirst { it.gid == task.gid }
                     DownloadTaskCard(
                         task = task,
                         compact = compact,
@@ -1045,25 +1002,150 @@ fun DownloadsScreen(
                                 SwipeActionKind.Delete -> swipeDeleteTarget = task
                             }
                         },
-                        onRetry = {
+                        onMoveUp = if (waitingIndex > 0) ({ moveInQueue(task.gid, -1) }) else null,
+                        onMoveDown =
+                            if (waitingIndex >= 0 && waitingIndex < snapshot.waiting.lastIndex) {
+                                ({ moveInQueue(task.gid, +1) })
+                            } else {
+                                null
+                            },
+                        onPause = {
                             scope.launch(Dispatchers.IO) {
-                                runCatching { RunnerEngine.repository.retry(task) }
-                                    .onFailure { Log.e(TAG, "retry failed for ${task.gid}", it) }
+                                runCatching { RunnerEngine.repository.pause(task.gid) }
+                                    .onFailure { Log.e(TAG, "pause failed for ${task.gid}", it) }
+                            }
+                        },
+                        onResume = {
+                            scope.launch(Dispatchers.IO) {
+                                runCatching { RunnerEngine.repository.unpause(task.gid) }
+                                    .onFailure { Log.e(TAG, "unpause failed for ${task.gid}", it) }
                             }
                         },
                         onCopyLink = { copyLink(task) },
-                        // A failed task is a stopped record, so it is dropped the same way
-                        // a finished one is.
                         onRemove = {
                             scope.launch(Dispatchers.IO) {
-                                runCatching { RunnerEngine.repository.removeCompleted(task.gid) }
+                                runCatching { RunnerEngine.repository.remove(task.gid) }
                                     .onFailure { Log.e(TAG, "remove failed for ${task.gid}", it) }
                             }
                         },
                     )
                 }
+                val failedShown = ordered(snapshot.failed)
+                if (failedShown.isNotEmpty()) {
+                    item(key = "failed_header") {
+                        PreferenceCategory(
+                            title = stringResource(R.string.downloads_section_failed_count, failedShown.size),
+                            endWidget = {
+                                TextButton(
+                                    text = stringResource(R.string.downloads_clear_failed),
+                                    onClick = { confirmClearFailed = true },
+                                )
+                            },
+                        )
+                    }
+                    items(failedShown, key = { "failed-${it.gid}" }) { task ->
+                        DownloadTaskCard(
+                            task = task,
+                            compact = compact,
+                            onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
+                            onLongPress = { toggleSelection(task) },
+                            selectable = selecting,
+                            selected = task.gid in selectedGids,
+                            onSwipeAction = { action ->
+                                when (action) {
+                                    SwipeActionKind.Pause ->
+                                        taskAction(
+                                            task,
+                                            "pause",
+                                        ) { RunnerEngine.repository.pause(task.gid) }
+                                    SwipeActionKind.Delete -> swipeDeleteTarget = task
+                                }
+                            },
+                            onRetry = {
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching { RunnerEngine.repository.retry(task) }
+                                        .onFailure { Log.e(TAG, "retry failed for ${task.gid}", it) }
+                                }
+                            },
+                            onCopyLink = { copyLink(task) },
+                            // A failed task is a stopped record, so it is dropped the same way
+                            // a finished one is.
+                            onRemove = {
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching { RunnerEngine.repository.removeCompleted(task.gid) }
+                                        .onFailure { Log.e(TAG, "remove failed for ${task.gid}", it) }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
+    }
+
+    /** The right-hand half of the wide layout: the open task, or a hint when none is open. */
+    @Composable
+    fun detailPane() {
+        val task = detailTask
+        if (task == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyState(
+                    title = stringResource(R.string.detail_none_title),
+                    subtitle = stringResource(R.string.detail_none_summary),
+                )
+            }
+            return
+        }
+        TaskDetailScreen(
+            task = task,
+            tag = tagStore.tagOf(task.gid),
+            onBack = { detailTarget = null },
+            speedHistory = speedHistory,
+            onPause =
+                if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
+                    { taskAction(task, "pause") { RunnerEngine.repository.pause(task.gid) } }
+                } else {
+                    null
+                },
+            onResume =
+                if (task.status == DownloadStatus.Paused) {
+                    { taskAction(task, "unpause") { RunnerEngine.repository.unpause(task.gid) } }
+                } else {
+                    null
+                },
+            onRetry =
+                if (task.status == DownloadStatus.Error) {
+                    { taskAction(task, "retry") { RunnerEngine.repository.retry(task) } }
+                } else {
+                    null
+                },
+            onRename = if (canRename(task)) ({ renameTarget = task }) else null,
+            onSpeedLimit =
+                if (task.status != DownloadStatus.Complete && task.status != DownloadStatus.Removed) {
+                    { speedLimitTarget = task }
+                } else {
+                    null
+                },
+            onCopyLink = { copyLink(task) },
+            onEditTag = { tagTargets = listOf(task) },
+            onRemove = {
+                if (task.status == DownloadStatus.Error) {
+                    taskAction(task, "remove") { RunnerEngine.repository.removeCompleted(task.gid) }
+                } else {
+                    taskAction(task, "remove") { RunnerEngine.repository.remove(task.gid) }
+                }
+                detailTarget = null
+            },
+        )
+    }
+
+    if (wide) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) { listPage(Modifier.fillMaxSize()) }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) { detailPane() }
+        }
+    } else {
+        listPage(modifier)
     }
 }
 

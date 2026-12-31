@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Monochrome variant (docs/DESIGN.md §5.10): only the arrow and the arc, single colour. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M52,34h4v14.2l5.6,-5.6 2.8,2.8L54,55.8 43.6,45.4l2.8,-2.8L52,48.2V34z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,62h32v4H38z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,24a30,30 0 1,1 -21.2,51.2"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+</vector>
