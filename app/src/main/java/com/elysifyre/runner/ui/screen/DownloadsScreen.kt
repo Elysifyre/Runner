@@ -78,6 +78,8 @@ import io.github.suqi8.coui.kmp.basic.rememberTopAppBarSearchState
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.Add
 import io.github.suqi8.coui.kmp.icon.extended.Close
+import io.github.suqi8.coui.kmp.icon.extended.Import
+import io.github.suqi8.coui.kmp.icon.extended.Link
 import io.github.suqi8.coui.kmp.icon.extended.Pause
 import io.github.suqi8.coui.kmp.icon.extended.Play
 import io.github.suqi8.coui.kmp.icon.extended.SelectAll
@@ -544,14 +546,14 @@ fun DownloadsScreen(
             actions = {
                 IconButton(onClick = { showWebLinks = true }) {
                     Icon(
-                        imageVector = COUIIcons.Add,
+                        imageVector = COUIIcons.Link,
                         contentDescription = stringResource(R.string.weblinks_button),
                         tint = COUITheme.colorScheme.labelPrimary,
                     )
                 }
                 IconButton(onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) }) {
                     Icon(
-                        imageVector = COUIIcons.SelectAll,
+                        imageVector = COUIIcons.Import,
                         contentDescription = stringResource(R.string.import_button),
                         tint = COUITheme.colorScheme.labelPrimary,
                     )
