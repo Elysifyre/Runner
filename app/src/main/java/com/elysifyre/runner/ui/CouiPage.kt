@@ -1,4 +1,4 @@
-package com.elysifyre.runner.ui
+﻿package com.elysifyre.runner.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,6 +34,7 @@ import io.github.suqi8.coui.kmp.basic.COUIScrollBehavior
 import io.github.suqi8.coui.kmp.basic.FabPosition
 import io.github.suqi8.coui.kmp.basic.Icon
 import io.github.suqi8.coui.kmp.basic.IconButton
+import io.github.suqi8.coui.kmp.basic.PullToRefresh
 import io.github.suqi8.coui.kmp.basic.Scaffold
 import io.github.suqi8.coui.kmp.basic.ScrollBehavior
 import io.github.suqi8.coui.kmp.basic.SmallTopAppBar
@@ -44,6 +45,7 @@ import io.github.suqi8.coui.kmp.basic.TopAppBar
 import io.github.suqi8.coui.kmp.basic.TopAppBarDefaults
 import io.github.suqi8.coui.kmp.basic.TopAppBarSearchState
 import io.github.suqi8.coui.kmp.basic.VerticalScrollBar
+import io.github.suqi8.coui.kmp.basic.rememberPullToRefreshState
 import io.github.suqi8.coui.kmp.basic.rememberScrollBarAdapter
 import io.github.suqi8.coui.kmp.basic.topAppBarSearchContent
 import io.github.suqi8.coui.kmp.basic.topAppBarSearchResults
@@ -227,6 +229,8 @@ fun CouiPage(
     floatingActionButton: @Composable () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     overlays: @Composable () -> Unit = {},
+    refreshable: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     CouiPageScaffold(
@@ -256,20 +260,37 @@ fun CouiPage(
         val resultsAdapter = rememberScrollBarAdapter(resultsState)
         Box(Modifier.fillMaxSize()) {
             // With a search bar the page behind it fades out and the results fade in, both
-            // driven by [TopAppBarSearchState] (docs/PLAN.md §4 rule 6).
+            // driven by [TopAppBarSearchState] (docs/PLAN.md 搂4 rule 6).
             if (state == null || state.isContentVisible) {
-                LazyColumn(
-                    state = listState,
-                    modifier =
-                        Modifier.couiPageScroll(scope).then(
-                            if (state != null) Modifier.topAppBarSearchContent(state) else Modifier,
-                        ),
-                    contentPadding = scope.contentPadding,
-                    // COUI lists fling through SpringOverScroller, longer than Compose's default spline.
-                    flingBehavior = rememberCOUIFlingBehavior(),
-                ) {
-                    content()
-                    item(key = "coui_page_tail") { Spacer(Modifier.height(32.dp)) }
+                val listModifier =
+                    Modifier.couiPageScroll(scope).then(
+                        if (state != null) Modifier.topAppBarSearchContent(state) else Modifier,
+                    )
+                val listContent: @Composable () -> Unit = {
+                    LazyColumn(
+                        state = listState,
+                        modifier = listModifier,
+                        contentPadding = scope.contentPadding,
+                        // COUI lists fling through SpringOverScroller, longer than Compose's default spline.
+                        flingBehavior = rememberCOUIFlingBehavior(),
+                    ) {
+                        content()
+                        item(key = "coui_page_tail") { Spacer(Modifier.height(32.dp)) }
+                    }
+                }
+                if (refreshable && onRefresh != null) {
+                    val refreshState = rememberPullToRefreshState()
+                    PullToRefresh(
+                        pullToRefreshState = refreshState,
+                        isRefreshing = false,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                        topAppBarScrollBehavior = scope.scrollBehavior,
+                    ) {
+                        listContent()
+                    }
+                } else {
+                    listContent()
                 }
             }
             if (visibleSearch != null) {

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.elysifyre.runner.R
+import com.elysifyre.runner.data.AppPrefs
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.data.connect.RunnerConnect
 import com.elysifyre.runner.domain.DownloadDir
@@ -60,6 +61,12 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     blurEnabled: Boolean = true,
     onBlurEnabledChange: (Boolean) -> Unit = {},
+    colorMode: String = AppPrefs.COLOR_SYSTEM,
+    onColorModeChange: (String) -> Unit = {},
+    listDensity: String = AppPrefs.DENSITY_STANDARD,
+    onListDensityChange: (String) -> Unit = {},
+    animations: Boolean = true,
+    onAnimationsChange: (Boolean) -> Unit = {},
     speedLimitKb: Int = 0,
     onSpeedLimitChange: (Int) -> Unit = {},
     maxConcurrent: Int = 3,
@@ -262,6 +269,20 @@ fun SettingsScreen(
             SpeedLimits.CHOICES_KB.map { Formatters.speedLimit(it, unlimitedLabel) }
         }
     val parallelLabels = remember { PARALLEL_CHOICES.map { it.toString() } }
+    val colorModeLabels =
+        listOf(
+            stringResource(R.string.color_mode_system),
+            stringResource(R.string.color_mode_light),
+            stringResource(R.string.color_mode_dark),
+            stringResource(R.string.color_mode_monet_system),
+            stringResource(R.string.color_mode_monet_light),
+            stringResource(R.string.color_mode_monet_dark),
+        )
+    val densityLabels =
+        listOf(
+            stringResource(R.string.density_standard),
+            stringResource(R.string.density_compact),
+        )
     val offLabel = stringResource(R.string.settings_option_off)
     val splitLabels = remember { SPLIT_CHOICES.map { it.toString() } }
     val sameFileLabels =
@@ -443,6 +464,14 @@ fun SettingsScreen(
                                 onClick = { requestAllFilesAccess(context) },
                             )
                         }
+                    }
+                    item {
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_blur),
+                            summary = stringResource(R.string.settings_blur_summary),
+                            checked = blurEnabled,
+                            onCheckedChange = onBlurEnabledChange,
+                        )
                     }
                     item {
                         SwitchPreference(
@@ -741,6 +770,54 @@ fun SettingsScreen(
                                     requestIgnoreBatteryOptimization(context)
                                 }
                             },
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "appearance_category") {
+            PreferenceCategory(title = stringResource(R.string.settings_section_appearance))
+        }
+        item(key = "appearance_card") {
+            Card(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                CardListGroup {
+                    item {
+                        OverlayDropdownPreference(
+                            items = colorModeLabels,
+                            selectedIndex = AppPrefs.COLOR_MODES.indexOf(colorMode).coerceAtLeast(0),
+                            title = stringResource(R.string.settings_color_mode),
+                            summary = stringResource(R.string.settings_color_mode_summary),
+                            onSelectedIndexChange = { index -> onColorModeChange(AppPrefs.COLOR_MODES[index]) },
+                        )
+                    }
+                    item {
+                        OverlayDropdownPreference(
+                            items = densityLabels,
+                            selectedIndex = if (listDensity == AppPrefs.DENSITY_COMPACT) 1 else 0,
+                            title = stringResource(R.string.settings_list_density),
+                            summary = stringResource(R.string.settings_list_density_summary),
+                            onSelectedIndexChange = { index ->
+                                onListDensityChange(
+                                    if (index == 1) AppPrefs.DENSITY_COMPACT else AppPrefs.DENSITY_STANDARD,
+                                )
+                            },
+                        )
+                    }
+                    item {
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_animations),
+                            summary = stringResource(R.string.settings_animations_summary),
+                            checked = animations,
+                            onCheckedChange = onAnimationsChange,
+                        )
+                    }
+                    item {
+                        SwitchPreference(
+                            title = stringResource(R.string.settings_blur),
+                            summary = stringResource(R.string.settings_blur_summary),
+                            checked = blurEnabled,
+                            onCheckedChange = onBlurEnabledChange,
                         )
                     }
                 }

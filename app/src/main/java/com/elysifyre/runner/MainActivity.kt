@@ -9,14 +9,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.elysifyre.runner.data.AppPrefs
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.domain.Links
 import com.elysifyre.runner.domain.RunnerLinks
 import com.elysifyre.runner.ui.RunnerApp
 import com.elysifyre.runner.ui.theme.RunnerTheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode
 
 class MainActivity : ComponentActivity() {
     /** A link another app shared into Runner; cleared once the add dialog has taken it. */
@@ -32,12 +35,22 @@ class MainActivity : ComponentActivity() {
         sharedUrl.value = sharedText(intent)
         sharedFiles.value = sharedStreams(intent)
         setContent {
+            val prefs = remember { AppPrefs(this) }
             var blurEnabled by rememberSaveable { mutableStateOf(true) }
-            RunnerTheme(blurEnabled = blurEnabled) {
+            var colorMode by rememberSaveable { mutableStateOf(prefs.colorMode) }
+            RunnerTheme(
+                darkMode = colorModeOf(colorMode),
+                blurEnabled = blurEnabled,
+            ) {
                 RunnerApp(
                     modifier = Modifier.fillMaxSize(),
                     blurEnabled = blurEnabled,
                     onBlurEnabledChange = { blurEnabled = it },
+                    colorMode = colorMode,
+                    onColorModeChange = { mode ->
+                        colorMode = mode
+                        prefs.colorMode = mode
+                    },
                     sharedUrl = sharedUrl.value,
                     onSharedUrlHandled = { sharedUrl.value = null },
                     sharedFiles = sharedFiles.value,
@@ -68,6 +81,17 @@ class MainActivity : ComponentActivity() {
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
         return if (text.isEmpty()) null else Links.firstLink(text)
     }
+
+    /** Maps the stored colour mode name (AppPrefs.COLOR_*) to COUI's [ColorSchemeMode]. */
+    private fun colorModeOf(mode: String): ColorSchemeMode =
+        when (mode) {
+            AppPrefs.COLOR_LIGHT -> ColorSchemeMode.Light
+            AppPrefs.COLOR_DARK -> ColorSchemeMode.Dark
+            AppPrefs.COLOR_MONET_SYSTEM -> ColorSchemeMode.MonetSystem
+            AppPrefs.COLOR_MONET_LIGHT -> ColorSchemeMode.MonetLight
+            AppPrefs.COLOR_MONET_DARK -> ColorSchemeMode.MonetDark
+            else -> ColorSchemeMode.System
+        }
 
     /**
      * The files out of a "Share → Runner" / "Share several → Runner" / "Open with Runner"

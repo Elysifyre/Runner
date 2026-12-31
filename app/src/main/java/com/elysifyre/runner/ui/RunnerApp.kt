@@ -48,6 +48,8 @@ fun RunnerApp(
     modifier: Modifier = Modifier,
     blurEnabled: Boolean = true,
     onBlurEnabledChange: (Boolean) -> Unit = {},
+    colorMode: String = AppPrefs.COLOR_SYSTEM,
+    onColorModeChange: (String) -> Unit = {},
     sharedUrl: String? = null,
     onSharedUrlHandled: () -> Unit = {},
     sharedFiles: List<Uri> = emptyList(),
@@ -61,6 +63,8 @@ fun RunnerApp(
     val prefs = remember(context) { AppPrefs(context) }
     var taskNotifications by remember { mutableStateOf(prefs.taskNotifications) }
     var autoRetry by remember { mutableStateOf(prefs.autoRetry) }
+    var listDensity by remember { mutableStateOf(prefs.listDensity) }
+    var animations by remember { mutableStateOf(prefs.animations) }
 
     // Android 13+ asks before Runner can show anything in the notification drawer — the
     // per-task notifications included. Asking on first launch means a download started later
@@ -151,6 +155,7 @@ fun RunnerApp(
                     onPendingUrlHandled = onSharedUrlHandled,
                     pendingFiles = sharedFiles,
                     onPendingFilesHandled = onSharedFilesHandled,
+                    compact = listDensity == AppPrefs.DENSITY_COMPACT,
                 )
             Tab.Completed ->
                 CompletedScreen(
@@ -162,6 +167,18 @@ fun RunnerApp(
                     downloadDir = RunnerEngine.processManager.downloadDir,
                     blurEnabled = blurEnabled,
                     onBlurEnabledChange = onBlurEnabledChange,
+                    colorMode = colorMode,
+                    onColorModeChange = onColorModeChange,
+                    listDensity = listDensity,
+                    onListDensityChange = { density ->
+                        listDensity = density
+                        prefs.listDensity = density
+                    },
+                    animations = animations,
+                    onAnimationsChange = { enabled ->
+                        animations = enabled
+                        prefs.animations = enabled
+                    },
                     speedLimitKb = speedLimitKb,
                     onSpeedLimitChange = { kb -> updateLimits(speedKb = kb) },
                     maxConcurrent = maxConcurrent,

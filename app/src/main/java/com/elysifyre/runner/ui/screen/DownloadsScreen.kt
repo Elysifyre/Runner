@@ -1,4 +1,4 @@
-package com.elysifyre.runner.ui.screen
+﻿package com.elysifyre.runner.ui.screen
 
 import android.net.Uri
 import android.util.Log
@@ -57,6 +57,7 @@ import com.elysifyre.runner.ui.component.ConfirmDialog
 import com.elysifyre.runner.ui.component.DownloadTaskCard
 import com.elysifyre.runner.ui.component.NameDialog
 import com.elysifyre.runner.ui.component.Sparkline
+import com.elysifyre.runner.ui.component.SwipeActionKind
 import com.elysifyre.runner.ui.component.TaskSpeedLimitDialog
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.Chip
@@ -89,7 +90,7 @@ import kotlinx.coroutines.withContext
  * Downloads page: a collapsing large title, the running tasks, the failed ones and a + FAB.
  *
  * The [AddTaskDialog] lives in the page's `overlays` slot so it keeps the page
- * backdrop and does not get disposed with a lazy item (docs/PLAN.md §4 rule 1).
+ * backdrop and does not get disposed with a lazy item (docs/PLAN.md 搂4 rule 1).
  */
 @Composable
 fun DownloadsScreen(
@@ -100,6 +101,7 @@ fun DownloadsScreen(
     onPendingUrlHandled: () -> Unit = {},
     pendingFiles: List<Uri> = emptyList(),
     onPendingFilesHandled: () -> Unit = {},
+    compact: Boolean = false,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var detailTarget by remember { mutableStateOf<DownloadTask?>(null) }
@@ -107,6 +109,8 @@ fun DownloadsScreen(
     var speedLimitTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var prefill by remember { mutableStateOf<String?>(null) }
     var confirmClearFailed by remember { mutableStateOf(false) }
+    // The task a left-swipe delete is waiting on: deleting always asks first (docs/DESIGN.md §5.2).
+    var swipeDeleteTarget by remember { mutableStateOf<DownloadTask?>(null) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var statusFilter by rememberSaveable { mutableStateOf(StatusFilter.All) }
@@ -320,7 +324,7 @@ fun DownloadsScreen(
 
     /**
      * Reads a `.txt` link list or an aria2 input file from a `content://` Uri and adds the
-     * links that are not already in the list (docs/PLAN.md 12.8 "导入/导出").
+     * links that are not already in the list (docs/PLAN.md 12.8 "瀵煎叆/瀵煎嚭").
      */
     fun importLinks(uri: Uri) {
         scope.launch {
@@ -344,7 +348,7 @@ fun DownloadsScreen(
         }
     }
 
-    // Picks a .txt link list or an aria2 input file (docs/PLAN.md 12.8 "导入/导出").
+    // Picks a .txt link list or an aria2 input file (docs/PLAN.md 12.8 "瀵煎叆/瀵煎嚭").
     val importLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) importLinks(uri)
@@ -504,6 +508,13 @@ fun DownloadsScreen(
         snackbarHostState = snackbarHostState,
         listState = pageListState,
         searchState = searchState,
+        refreshable = true,
+        onRefresh = {
+            scope.launch(Dispatchers.IO) {
+                runCatching { RunnerEngine.repository.snapshot() }
+                    .onFailure { Log.w(TAG, "refresh failed", it) }
+            }
+        },
         topBarBottomContent = {
             TopAppBarSearchBar(
                 query = query,
@@ -613,7 +624,18 @@ fun DownloadsScreen(
                 items(matches, key = { "search-${it.gid}" }) { task ->
                     DownloadTaskCard(
                         task = task,
+                        compact = compact,
                         onClick = { detailTarget = task },
+                        onSwipeAction = { action ->
+                            when (action) {
+                                SwipeActionKind.Pause ->
+                                    taskAction(
+                                        task,
+                                        "pause",
+                                    ) { RunnerEngine.repository.pause(task.gid) }
+                                SwipeActionKind.Delete -> swipeDeleteTarget = task
+                            }
+                        },
                         onPause =
                             if (task.status == DownloadStatus.Active || task.status == DownloadStatus.Waiting) {
                                 { taskAction(task, "pause") { RunnerEngine.repository.pause(task.gid) } }
@@ -797,6 +819,22 @@ fun DownloadsScreen(
                 onDismissRequest = { batchSpeedLimit = false },
             )
             ConfirmDialog(
+                show = swipeDeleteTarget != null,
+                title = stringResource(R.string.downloads_action_remove),
+                summary = stringResource(R.string.downloads_swipe_delete_summary, swipeDeleteTarget?.name.orEmpty()),
+                confirmText = stringResource(R.string.downloads_action_remove),
+                onDismiss = { swipeDeleteTarget = null },
+                onConfirm = {
+                    val target = swipeDeleteTarget ?: return@ConfirmDialog
+                    swipeDeleteTarget = null
+                    if (target.status == DownloadStatus.Error) {
+                        taskAction(target, "remove") { RunnerEngine.repository.removeCompleted(target.gid) }
+                    } else {
+                        taskAction(target, "remove") { RunnerEngine.repository.remove(target.gid) }
+                    }
+                },
+            )
+            ConfirmDialog(
                 show = confirmClearFailed,
                 title = stringResource(R.string.downloads_clear_failed_title),
                 summary = stringResource(R.string.downloads_clear_failed_summary),
@@ -933,10 +971,21 @@ fun DownloadsScreen(
                 val waitingIndex = snapshot.waiting.indexOfFirst { it.gid == task.gid }
                 DownloadTaskCard(
                     task = task,
+                    compact = compact,
                     onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
                     onLongPress = { toggleSelection(task) },
                     selectable = selecting,
                     selected = task.gid in selectedGids,
+                    onSwipeAction = { action ->
+                        when (action) {
+                            SwipeActionKind.Pause ->
+                                taskAction(
+                                    task,
+                                    "pause",
+                                ) { RunnerEngine.repository.pause(task.gid) }
+                            SwipeActionKind.Delete -> swipeDeleteTarget = task
+                        }
+                    },
                     onMoveUp = if (waitingIndex > 0) ({ moveInQueue(task.gid, -1) }) else null,
                     onMoveDown =
                         if (waitingIndex >= 0 && waitingIndex < snapshot.waiting.lastIndex) {
@@ -981,10 +1030,21 @@ fun DownloadsScreen(
                 items(failedShown, key = { "failed-${it.gid}" }) { task ->
                     DownloadTaskCard(
                         task = task,
+                        compact = compact,
                         onClick = if (selecting) ({ toggleSelection(task) }) else ({ detailTarget = task }),
                         onLongPress = { toggleSelection(task) },
                         selectable = selecting,
                         selected = task.gid in selectedGids,
+                        onSwipeAction = { action ->
+                            when (action) {
+                                SwipeActionKind.Pause ->
+                                    taskAction(
+                                        task,
+                                        "pause",
+                                    ) { RunnerEngine.repository.pause(task.gid) }
+                                SwipeActionKind.Delete -> swipeDeleteTarget = task
+                            }
+                        },
                         onRetry = {
                             scope.launch(Dispatchers.IO) {
                                 runCatching { RunnerEngine.repository.retry(task) }
