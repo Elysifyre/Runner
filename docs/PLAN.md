@@ -1,8 +1,8 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.8（已完成，阶段 12）
-> 状态: v0.8 已发布；下一阶段 13（v0.9「界面精修」）待开工，后续 14（v1.0）/ 15（v1.1）/ 16（v1.2）已定稿
-> 最后更新: 2026-12-25
+> 版本: v0.9（已完成，阶段 13）
+> 状态: v0.9 已发布；下一阶段 14（v1.0「自动化与系统集成」）待开工，后续 15（v1.1）/ 16（v1.2）已定稿
+> 最后更新: 2027-01-01
 
 ---
 
@@ -449,18 +449,21 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] 任务卡片 2.0（§5.1）：44dp 类型容器 + 标题 + 元信息行 + 4dp 进度条 + 百分比 + 主操作 + 状态徽标；
       5 态字段表（`FileKinds` 8 类语义色图标，`FileKindsTest` 6 个用例）；`tnum` 数字
 - [x] 列表：筛选 chip 行、排序入口、按状态分组头、多选（已有）+ 左滑 `SwipeActionItem`（暂停/删除，删除走
-      `ConfirmDialog`）+ 下拉刷新（`PullToRefresh`，`CouiPage` 的 `refreshable` 开关）；`animateItem()` 未做
+      `ConfirmDialog`）+ 下拉刷新（`PullToRefresh`，`CouiPage` 的 `refreshable` 开关）+ `animateItem()`（下载/已完成列表）
 - [x] 全屏详情页：概览 / 信息卡 / 速度卡（60 s sparkline）/ 动作卡（12.7 已有）；共享元素过渡未做
 - [x] 统计卡 + 设置页「外观」：颜色模式 6 项（含 `Monet*`，`AppPrefs.COLOR_MODES` → `ColorSchemeMode`）、
-      列表密度（标准/紧凑，`compact` 卡片）、动效开关（`AppPrefs.animations`）；深色风格（COUI `DarkStyle`）未做
+      深色风格 4 项（跟随/增强/适中/柔和 → COUI `DarkStyle`）、列表密度（标准/紧凑，`compact` 卡片）、
+      动效开关（`AppPrefs.animations`）、blur 开关
 - [x] 自绘资源：`FileKinds` 8 类语义色（COUI 图标）、通知小图标 `ic_stat_download`、空态插图 4 处
       （`EmptyIllustration`，Canvas 自绘）、新应用图标（方向 A + `ic_launcher_monochrome`）
 - [x] 通知统一：4 渠道（service / progress / complete / error）、`GROUP_KEY = "runner"` + 汇总通知、
       完成/失败分渠道、小图标 `ic_stat_download`；完成通知点击打开 = 打开应用
 - [x] 宽屏 ≥600dp：列表 + 详情双栏（`isWideWindow()` + `Row` 两栏，右侧 `detailPane()`）、设置限宽 640dp
-- [ ] 无障碍：contentDescription 全覆盖、触控 ≥48dp、动态字体不截断关键信息
-- [x] Paparazzi 快照集：卡片 5 态 × 明暗 + compact（9 张，`DownloadTaskCardSnapshotTest`）；详情页 / 设置页 / 空态 / 双栏未拍
-- [ ] 版本 `0.9.0`（versionCode 9）+ release notes + tag/Release + 真机文本验证
+- [x] 无障碍：所有图标按钮 `contentDescription` 已用 `stringResource`（无硬编码文本）；空态插图为装饰性
+      （`clearAndSetSemantics {}`）；文字全部走 `COUITheme.textStyles`（sp，无写死字号）；标题可省略、速度/百分比不省略
+- [x] Paparazzi 快照集：14 张（卡片 5 态 × 明暗 + compact：8，空态插图 4，详情页明暗 2）；
+      设置页 / 双栏因需要活引擎或窗口尺寸未拍
+- [x] 版本 `0.9.0`（versionCode 9）+ release notes（`docs/release-notes-v0.9.0.md`）+ tag/Release + 真机验证
 
 ### 阶段 14（v1.0「自动化与系统集成」）
 

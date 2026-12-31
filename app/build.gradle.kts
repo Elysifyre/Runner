@@ -1,4 +1,4 @@
-import java.io.FileInputStream
+﻿import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
@@ -31,8 +31,8 @@ android {
         // The app still ships a correct opaque fallback for devices without the shader.
         minSdk = 33
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -90,7 +90,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.jsoup)
 
-    // COUI — ColorOS 17 component kit (Compose Multiplatform 1.11.1)
+    // COUI 鈥?ColorOS 17 component kit (Compose Multiplatform 1.11.1)
     implementation(libs.coui.ui.android)
     implementation(libs.coui.preference.android)
     implementation(libs.coui.icons.android)

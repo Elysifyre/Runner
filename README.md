@@ -1,8 +1,8 @@
-# Runner
+﻿# Runner
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v0.8.0-green.svg)](https://github.com/Elysifyre/Runner/releases/tag/v0.8.0)
+[![Release](https://img.shields.io/badge/release-v0.9.0-green.svg)](https://github.com/Elysifyre/Runner/releases/tag/v0.9.0)
 
 **Runner** — a professional, open-source Android downloader.
 
@@ -12,14 +12,14 @@
 - **Kotlin** 2.4.10 · **AGP** 9.5.3 · **Gradle** 9.6.0 · **compileSdk/targetSdk** 37 ·
   **minSdk** 33
 
-> Status: **v0.8.0** released — see [Releases](https://github.com/Elysifyre/Runner/releases/tag/v0.8.0).
+> Status: **v0.9.0** released — see [Releases](https://github.com/Elysifyre/Runner/releases/tag/v0.9.0).
 > See [`docs/PLAN.md`](docs/PLAN.md) for the construction checklist, the verified facts and the
 > design constraints.
 
 ## Download
 
-**v0.8.0** — signed APK: [`app-release.apk`](https://github.com/Elysifyre/Runner/releases/download/v0.8.0/app-release.apk)
-(Android 13+, `arm64-v8a` / `x86_64`). See the [release notes](https://github.com/Elysifyre/Runner/releases/tag/v0.8.0),
+**v0.9.0** — signed APK: [`app-release.apk`](https://github.com/Elysifyre/Runner/releases/download/v0.9.0/app-release.apk)
+(Android 13+, `arm64-v8a` / `x86_64`). See the [release notes](https://github.com/Elysifyre/Runner/releases/tag/v0.9.0),
 [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
 ## Features
@@ -53,12 +53,18 @@
 - Settings: **RPC connection info** with copy buttons, the full aria2 option set (timeouts,
   connections, IPv6, certificate checks, BitTorrent peers / port / seed ratio), and per-task
   options in the add dialog's *Advanced* section
+- **Task card 2.0** — file-type icon (8 kinds, semantic colours), state-dependent meta line with
+  tabular digits, 4dp progress bar and a state badge
+- **Appearance** — colour mode (follow system / light / dark / dynamic colour ×3), dark style
+  (follow system / enhanced / medium / gentle), list density, animations, material blur
+- **Gestures** — swipe a card left to pause or delete; pull down to refresh
+- **Wide screens** — list and detail side by side at ≥600dp; settings capped at 640dp
+- **Unified notifications** — four channels (service / progress / finished / failed) in one
+  group, with a self-drawn status icon
+- **New app icon** with a monochrome variant; self-drawn empty-state illustrations
 
 ## Roadmap
 
-- **v0.9 — interface polish**: design tokens, task card 2.0, motion, self-drawn icons /
-  illustrations / app icon, theme (light / dark / system + dynamic colour), wide-screen two-pane,
-  notification overhaul, accessibility, Paparazzi snapshots
 - **v1.0 — automation & system integration**: scheduled and conditional downloads, time-window
   speed limit, post-completion actions, home-screen widgets, Quick Settings tile, app shortcuts,
   update check, crash log, diagnostics, release automation
