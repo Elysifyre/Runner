@@ -8,6 +8,8 @@ import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
 import com.elysifyre.runner.domain.SpeedLimits
 import com.elysifyre.runner.domain.TaskOptions
+import com.elysifyre.runner.domain.TorrentFile
+import com.elysifyre.runner.domain.TorrentFiles
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -153,6 +155,45 @@ class DownloadRepository(
     fun pause(gid: String) = client.pause(gid)
 
     fun unpause(gid: String) = client.unpause(gid)
+
+    /**
+     * The files a torrent/magnet currently lists, in aria2's 1-based order.
+     *
+     * A magnet link has no file list until aria2 has fetched the metadata (`bittorrent.metadata`
+     * becomes true); the caller polls this to fill the file picker. Blocking (RPC).
+     */
+    fun torrentFiles(gid: String): TorrentFiles {
+        val obj = client.tellStatus(gid)
+        val files =
+            (obj["files"] as? JsonArray).orEmpty().mapIndexedNotNull { index, element ->
+                val file = element as? JsonObject ?: return@mapIndexedNotNull null
+                val path = (file["path"] as? JsonPrimitive)?.content.orEmpty()
+                val length = ((file["length"] as? JsonPrimitive)?.content ?: "0").toLongOrNull() ?: 0L
+                TorrentFile(index + 1, path, length)
+            }
+        val metadata = (obj["bittorrent"] as? JsonObject)?.get("metadata")?.let { (it as JsonPrimitive).content }
+        return TorrentFiles(files = files, metadataReady = metadata == "true")
+    }
+
+    /**
+     * Removes the files of a torrent that were not selected.
+     *
+     * aria2's `select-file` only decides what is downloaded; the rest stay on disk as
+     * zero-length placeholders. `bt-remove-unselected-file` is the option that deletes them and
+     * it can only be set on a torrent after its metadata is known — so this is a separate call
+     * made once the user has picked files. Blocking (RPC).
+     */
+    fun removeUnselectedTorrentFiles(gid: String): Boolean =
+        runCatching {
+            client.changeOption(gid, mapOf("bt-remove-unselected-file" to "true"))
+            true
+        }.getOrDefault(false)
+
+    /** Changes options on a running/waiting task (`aria2.changeOption`); answers `OK`. Blocking. */
+    fun changeOption(
+        gid: String,
+        options: Map<String, String>,
+    ): String = client.changeOption(gid, options)
 
     fun remove(gid: String) = client.remove(gid)
 

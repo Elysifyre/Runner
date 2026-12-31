@@ -34,4 +34,25 @@ object Links {
      */
     fun parseAll(text: String): List<String> =
         text.split(WHITESPACE).filter { it.isNotEmpty() && isSupported(it) }.distinct()
+
+    /**
+     * The link inside a raw `href` value from a web page, or null.
+     *
+     * Pages write links as `//host/path`, `/path`, `?query` or absolute URLs; only the absolute
+     * ones with a scheme Runner can hand to aria2 are useful here, so relative links are skipped
+     * rather than guessed at.
+     */
+    fun fromHref(href: String): String? {
+        val value = href.trim()
+        if (value.isEmpty()) return null
+        val lower = value.lowercase()
+        val absolute = SUPPORTED.any { lower.startsWith(it) } || lower.startsWith("magnet:?")
+        if (absolute) return value
+        // protocol-relative (`//host/path`) becomes https; anything else stays relative
+        if (value.startsWith("//")) {
+            val https = "https:$value"
+            return if (isSupported(https)) https else null
+        }
+        return null
+    }
 }

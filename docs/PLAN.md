@@ -1,7 +1,7 @@
 # Runner — 施工清单 (Construction Checklist)
 
-> 版本: v0.8（开发中，阶段 12）
-> 状态: v0.7 已发布；阶段 12（v0.8「专业底座」）开工，后续 13（v0.9）/ 14（v1.0）/ 15（v1.1）/ 16（v1.2）已定稿
+> 版本: v0.8（已完成，阶段 12）
+> 状态: v0.8 已发布；下一阶段 13（v0.9「界面精修」）待开工，后续 14（v1.0）/ 15（v1.1）/ 16（v1.2）已定稿
 > 最后更新: 2026-12-25
 
 ---
@@ -416,19 +416,26 @@ stdout/stderr 打到 logcat（否则管道满会阻塞 aria2c） |
 - [x] 剪贴板按钮（去掉 `AddTaskDialog` 自动预填，改显式「用剪贴板链接」）—— 12.3 已做
 - [x] BT 进阶四项：`bt-max-peers`、`listen-port`、`seed-ratio`、`bt-remove-unselected-file`
       （`Aria2Options` + `Aria2Settings` + 设置页「BT」分组 + `Aria2OptionsTest`，12.2/12.4 已做）
-- [ ] 磁力先取元数据再选文件（`select-file`）
-- [ ] 导入/导出：aria2 输入文件、txt 链接列表
-- [ ] 网页链接探测（JSoup）：抓页面链接 → 勾选批量加入
-- [x] 局域网 RPC 开关：`rpc-listen-all`（默认关，开启时设置页给出警告；`Aria2OptionsTest`，12.4 已做）
-- [ ] 局域网 RPC 连接信息：设置页显示端口 / 密钥 + 复制
-- [ ] Runner Connect 骨架：`GET /api/v1/ping`、`POST /api/v1/tasks`、`GET /api/v1/state`、`POST /api/v1/remote`；
-      仅接受扩展 Origin + Bearer token + 仅 `127.0.0.1`；设置页「浏览器插件」连接码
+- [x] 磁力先取元数据再选文件（`select-file`）：`domain/TorrentSelection`（`TorrentFile`/`TorrentFiles`、
+      `SelectFile` 1-based 区间压缩与校验、`[METADATA]` 占位行不算真实文件列表，`SelectFileTest` 7 个用例）+
+      `DownloadRepository.torrentFiles/changeOption/removeUnselectedTorrentFiles`；添加磁力后轮询元数据，
+      `TorrentFilesDialog` 勾选文件 → `changeOption(select-file=…)` → `bt-remove-unselected-file`
+- [x] 导入：`.txt` 链接列表与 aria2 输入文件（`domain/LinkImport` 同时接受两种格式、`#` 注释、忽略 `key=value`
+      选项行，`LinkImportTest` 4 个用例）+ `PickedFiles.readLinks` + 下载页顶栏导入按钮（重复链接跳过）
+- [x] 网页链接探测（JSoup）：`domain/WebLinks`（`Links.fromHref` 只取绝对链接与协议相对链接，不猜相对路径，
+      `WebLinksTest` 6 个用例）+ `data/net/WebPages`（OkHttp GET、2 MB 上限、非 HTML 拒绝）+ `WebLinksDialog`
+      （抓取 → 勾选 → 批量加入）
+- [x] 局域网 RPC 连接信息：设置页「RPC 连接信息」对话框（本机 + 局域网地址 + 密钥，逐行复制，`InfoRowsDialog`）
+- [x] Runner Connect 骨架：`GET /api/v1/ping`、`POST /api/v1/tasks`、`GET /api/v1/state`、`POST /api/v1/remote`；
+      仅接受扩展 Origin + Bearer token + 仅 `127.0.0.1`；设置页「浏览器插件」连接码（开关 / 连接码 / 重置令牌）。
+      真机验证（4165d652，adb forward）：401 无 token、ping `{"app":"runner","version":"0.8.0","api":1}`、
+      state、tasks 入队（aria2 日志 `aria2.onDownloadStart`）、remote pause/resume 均 `{"ok":true}`
 - [x] `runner://add?url=…` deep link（§9.4 L8）：`domain/RunnerLinks`（`url` 可重复、percent 解码、
       `text` 参数按分享文本抽链接、只接受 http/https/ftp/sftp/magnet；`RunnerLinksTest` 5 个用例）+
       `MainActivity.sharedText` 处理 `ACTION_VIEW` + manifest `scheme=runner` 过滤；链接只预填「添加下载」对话框
 - 真机验证：`am force-stop` 后 `am start -a android.intent.action.VIEW -d 'runner://add?url=https%3A%2F%2Fexample.com%2Fdeeplink'`
   → 冷启动进「添加下载」对话框并预填 `https://example.com/deeplink`
-- [ ] 版本 `0.8.0`（versionCode 8）+ release notes + tag/Release + 真机文本验证
+- [x] 版本 `0.8.0`（versionCode 8）+ release notes（`docs/release-notes-v0.8.0.md`）+ tag/Release + 真机文本验证
 
 **验收**：新增单测（options 映射、排序/筛选、重复检测、标签存储、Connect 鉴权）全绿；真机验证 WebSocket 事件、
 自由目录写入、多选/详情/统计、Connect ping/tasks（adb forward + 文本 dump）。

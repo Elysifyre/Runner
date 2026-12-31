@@ -3,6 +3,7 @@ package com.elysifyre.runner.data
 import android.content.Context
 import com.elysifyre.runner.data.aria2.Aria2ProcessManager
 import com.elysifyre.runner.data.aria2.Aria2RpcClient
+import com.elysifyre.runner.data.connect.RunnerConnect
 import com.elysifyre.runner.data.repo.DownloadRepository
 
 /**
@@ -20,6 +21,8 @@ object RunnerEngine {
     /** Call once from Application/Activity/Service before using the engine. */
     fun init(context: Context) {
         appContext = context.applicationContext
+        // Runner Connect follows its own switch (default on, 127.0.0.1 only).
+        RunnerConnect.sync(context)
     }
 
     private fun requireContext(): Context = appContext ?: error("RunnerEngine.init(context) was not called")

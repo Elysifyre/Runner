@@ -2,7 +2,7 @@
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
-[![Release](https://img.shields.io/badge/release-v0.7.0-green.svg)](https://github.com/Elysifyre/Runner/releases/tag/v0.7.0)
+[![Release](https://img.shields.io/badge/release-v0.8.0-green.svg)](https://github.com/Elysifyre/Runner/releases/tag/v0.8.0)
 
 **Runner** — a professional, open-source Android downloader.
 
@@ -12,14 +12,14 @@
 - **Kotlin** 2.4.10 · **AGP** 9.5.3 · **Gradle** 9.6.0 · **compileSdk/targetSdk** 37 ·
   **minSdk** 33
 
-> Status: **v0.7.0** released — see [Releases](https://github.com/Elysifyre/Runner/releases/tag/v0.7.0).
+> Status: **v0.8.0** released — see [Releases](https://github.com/Elysifyre/Runner/releases/tag/v0.8.0).
 > See [`docs/PLAN.md`](docs/PLAN.md) for the construction checklist, the verified facts and the
 > design constraints.
 
 ## Download
 
-**v0.7.0** — signed APK: [`app-release.apk`](https://github.com/Elysifyre/Runner/releases/download/v0.7.0/app-release.apk)
-(Android 13+, `arm64-v8a` / `x86_64`). See the [release notes](https://github.com/Elysifyre/Runner/releases/tag/v0.7.0),
+**v0.8.0** — signed APK: [`app-release.apk`](https://github.com/Elysifyre/Runner/releases/download/v0.8.0/app-release.apk)
+(Android 13+, `arm64-v8a` / `x86_64`). See the [release notes](https://github.com/Elysifyre/Runner/releases/tag/v0.8.0),
 [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 
 ## Features
@@ -44,17 +44,18 @@
   restarted automatically, and a taken RPC port is replaced
 - Foreground service + summary notification with pause-all / resume-all / stop
 - COUI (ColorOS 17) interface: collapsing top bar, cards, `EmptyState`, dialogs, bottom nav
-- Settings: download folder, material-blur toggle, **speed limit** and **parallel downloads**
-  (applied to running tasks), per-task notifications, **HTTP proxy / User-Agent / Referer /
-  Cookie**, **seeding time / trackers** (BitTorrent), battery-optimisation exemption, real
-  engine version, licences
+- **Runner Connect** — a loopback-only local API for the browser extension (`ping`, `tasks`,
+  `state`, `remote`), with a connection code and token rotation in Settings
+- **Web links on a page** and **link import** (`.txt` list or an aria2 input file)
+- **Torrent file selection** after a magnet link's metadata arrives (`select-file`)
+- **Filters, sorting, multi-select, batch actions, tags, a full-screen detail page, traffic
+  statistics and a 200-record history**
+- Settings: **RPC connection info** with copy buttons, the full aria2 option set (timeouts,
+  connections, IPv6, certificate checks, BitTorrent peers / port / seed ratio), and per-task
+  options in the add dialog's *Advanced* section
 
 ## Roadmap
 
-- **v0.8 — engine & task management**: WebSocket events from aria2, per-task options (proxy, headers,
-  auth, checksum, connections), free download folder (`MANAGE_EXTERNAL_STORAGE`), queue and
-  scheduling, tags, multi-select, sorting, grouping, full-screen task details, stats and history,
-  BitTorrent options, import/export, link probe, LAN RPC and the Runner Connect local API
 - **v0.9 — interface polish**: design tokens, task card 2.0, motion, self-drawn icons /
   illustrations / app icon, theme (light / dark / system + dynamic colour), wide-screen two-pane,
   notification overhaul, accessibility, Paparazzi snapshots

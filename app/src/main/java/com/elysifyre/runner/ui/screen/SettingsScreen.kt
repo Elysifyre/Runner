@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import com.elysifyre.runner.R
 import com.elysifyre.runner.data.RunnerEngine
+import com.elysifyre.runner.data.connect.RunnerConnect
 import com.elysifyre.runner.domain.DownloadDir
 import com.elysifyre.runner.domain.Formatters
 import com.elysifyre.runner.domain.ProxyUrl
@@ -29,6 +30,9 @@ import com.elysifyre.runner.domain.SameFilePolicy
 import com.elysifyre.runner.domain.SpeedLimits
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.CouiTopBarStyle
+import com.elysifyre.runner.ui.component.ConfirmDialog
+import com.elysifyre.runner.ui.component.InfoRow
+import com.elysifyre.runner.ui.component.InfoRowsDialog
 import com.elysifyre.runner.ui.component.NameDialog
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
@@ -111,6 +115,13 @@ fun SettingsScreen(
     var acceptGzip by remember { mutableStateOf(settings.acceptGzip) }
     var checkCertificate by remember { mutableStateOf(settings.checkCertificate) }
     var rpcListenAll by remember { mutableStateOf(settings.rpcListenAll) }
+    val connectStore = remember { RunnerConnect.store(context) }
+    var connectEnabled by remember { mutableStateOf(connectStore.enabled) }
+    var connectToken by remember { mutableStateOf(connectStore.token) }
+    var connectCode by remember { mutableStateOf(RunnerConnect.connectionCode(context)) }
+    var showConnectCode by remember { mutableStateOf(false) }
+    var showRotateToken by remember { mutableStateOf(false) }
+    var showRpcInfo by remember { mutableStateOf(false) }
     var seedRatio by remember { mutableStateOf(settings.seedRatio) }
     var btMaxPeers by remember { mutableStateOf(settings.btMaxPeers) }
     var btRemoveUnselected by remember { mutableStateOf(settings.btRemoveUnselectedFile) }
@@ -300,6 +311,56 @@ fun SettingsScreen(
         topBarStyle = CouiTopBarStyle.SettingsHome,
         bottomBar = bottomBar,
         overlays = {
+            InfoRowsDialog(
+                title = stringResource(R.string.settings_connect_code),
+                summary = stringResource(R.string.settings_connect_code_summary),
+                rows =
+                    listOf(
+                        InfoRow(
+                            stringResource(R.string.settings_connect_code),
+                            connectCode.ifBlank { stringResource(R.string.settings_connect_off) },
+                        ),
+                        InfoRow(
+                            stringResource(R.string.settings_rpc_port),
+                            connectCode.substringBefore(':').ifBlank { "—" },
+                        ),
+                        InfoRow(stringResource(R.string.settings_rpc_secret), connectToken),
+                    ),
+                show = showConnectCode,
+                onDismiss = { showConnectCode = false },
+            )
+            val lanAddress = if (rpcListenAll) RunnerConnect.lanAddress() else null
+            InfoRowsDialog(
+                title = stringResource(R.string.settings_rpc_info),
+                summary = stringResource(R.string.settings_rpc_info_summary),
+                rows =
+                    listOfNotNull(
+                        InfoRow(
+                            stringResource(R.string.settings_rpc_local),
+                            "http://127.0.0.1:${settings.rpcPort}/jsonrpc",
+                        ),
+                        lanAddress?.let {
+                            InfoRow(
+                                stringResource(R.string.settings_rpc_lan),
+                                "$it:${settings.rpcPort}/jsonrpc",
+                            )
+                        },
+                        InfoRow(stringResource(R.string.settings_rpc_secret), settings.rpcSecret),
+                    ),
+                show = showRpcInfo,
+                onDismiss = { showRpcInfo = false },
+            )
+            ConfirmDialog(
+                show = showRotateToken,
+                title = stringResource(R.string.settings_connect_token_rotate),
+                summary = stringResource(R.string.settings_connect_token_rotate_confirm),
+                confirmText = stringResource(R.string.common_ok),
+                onDismiss = { showRotateToken = false },
+                onConfirm = {
+                    showRotateToken = false
+                    connectToken = connectStore.rotateToken()
+                },
+            )
             InfoDialog(
                 dialog = dialog,
                 onDismiss = { dialog = null },
@@ -877,6 +938,52 @@ fun SettingsScreen(
                                 settings.setBtRemoveUnselectedFile(value)
                                 onEngineSettingsChanged()
                             },
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "connect_category") {
+            PreferenceCategory(title = stringResource(R.string.settings_section_connect))
+        }
+        item(key = "connect_card") {
+            Card(
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            ) {
+                CardListGroup {
+                    item {
+                        EngineSwitchRow(
+                            title = stringResource(R.string.settings_connect_enabled),
+                            summary = stringResource(R.string.settings_connect_enabled_summary),
+                            checked = connectEnabled,
+                            onCheckedChange = { value ->
+                                connectEnabled = value
+                                connectStore.setEnabled(value)
+                                RunnerConnect.sync(context)
+                                connectCode = RunnerConnect.connectionCode(context)
+                            },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_connect_code),
+                            summary = stringResource(R.string.settings_connect_code_summary),
+                            onClick = { showConnectCode = true },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_connect_token_rotate),
+                            summary = stringResource(R.string.settings_connect_token_rotate_summary),
+                            onClick = { showRotateToken = true },
+                        )
+                    }
+                    item {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_rpc_info),
+                            summary = stringResource(R.string.settings_rpc_info_summary),
+                            onClick = { showRpcInfo = true },
                         )
                     }
                 }

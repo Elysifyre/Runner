@@ -30,6 +30,11 @@ data class TaskOptions(
     val checksum: String = "",
     /** Add the download paused (`pause=true`) — used by "retry later". */
     val paused: Boolean = false,
+    /**
+     * `select-file` — the torrent files to download, as aria2's 1-based ranges (`"1,3-5"`).
+     * Empty downloads every file. Only valid once aria2 knows the torrent's file list.
+     */
+    val selectFile: String = "",
 ) {
     /** True when nothing is set — [toAria2Options] then returns an empty map. */
     val isEmpty: Boolean
@@ -53,6 +58,7 @@ data class TaskOptions(
             if (httpPassword.isNotBlank()) put("http-passwd", httpPassword)
             if (checksum.isNotBlank()) put("checksum", checksum.trim())
             if (paused) put("pause", "true")
+            if (selectFile.isNotBlank()) put("select-file", selectFile.trim())
         }
 }
 

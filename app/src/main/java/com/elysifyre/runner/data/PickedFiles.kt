@@ -3,6 +3,7 @@ package com.elysifyre.runner.data
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.elysifyre.runner.domain.LinkImport
 import java.io.ByteArrayOutputStream
 import java.util.Base64
 
@@ -65,6 +66,23 @@ object PickedFiles {
         if (bytes == null) return null
         val kind = kindOf(bytes) ?: return null
         return PickedFile(kind, toBase64(bytes))
+    }
+
+    /**
+     * Reads a `.txt` link list or an aria2 input file and returns its links.
+     *
+     * Null when the file cannot be read; an empty list when it has no links. Blocking: run it
+     * off the main thread.
+     */
+    fun readLinks(
+        context: Context,
+        uri: Uri,
+    ): List<String>? {
+        val bytes =
+            runCatching { readBytes(context, uri) }
+                .onFailure { Log.w(TAG, "could not read $uri", it) }
+                .getOrNull() ?: return null
+        return LinkImport.linksOnly(String(bytes, Charsets.UTF_8))
     }
 
     private fun readBytes(

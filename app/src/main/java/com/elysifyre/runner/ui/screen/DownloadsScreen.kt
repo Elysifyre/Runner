@@ -2,6 +2,8 @@ package com.elysifyre.runner.ui.screen
 
 import android.net.Uri
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,6 +39,7 @@ import com.elysifyre.runner.data.PickedFiles
 import com.elysifyre.runner.data.RunnerEngine
 import com.elysifyre.runner.data.StatsStore
 import com.elysifyre.runner.data.TagStore
+import com.elysifyre.runner.data.net.WebPages
 import com.elysifyre.runner.domain.DownloadSnapshot
 import com.elysifyre.runner.domain.DownloadStatus
 import com.elysifyre.runner.domain.DownloadTask
@@ -46,6 +49,8 @@ import com.elysifyre.runner.domain.SpeedLimits
 import com.elysifyre.runner.domain.StatusFilter
 import com.elysifyre.runner.domain.TaskFilter
 import com.elysifyre.runner.domain.TaskOptions
+import com.elysifyre.runner.domain.TorrentFile
+import com.elysifyre.runner.domain.TorrentSelection
 import com.elysifyre.runner.service.DownloadService
 import com.elysifyre.runner.ui.CouiPage
 import com.elysifyre.runner.ui.component.ConfirmDialog
@@ -76,6 +81,7 @@ import io.github.suqi8.coui.kmp.overlay.OverlaySingleChoiceDialog
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -110,6 +116,10 @@ fun DownloadsScreen(
     var selectedGids by remember { mutableStateOf(setOf<String>()) }
     var batchSpeedLimit by remember { mutableStateOf(false) }
     var tagTargets by remember { mutableStateOf<List<DownloadTask>?>(null) }
+    var showWebLinks by remember { mutableStateOf(false) }
+    var webLinks by remember { mutableStateOf<List<String>?>(null) }
+    var webLinksFetching by remember { mutableStateOf(false) }
+    var webLinksFailed by remember { mutableStateOf(false) }
     val searchState = rememberTopAppBarSearchState(active = searching)
     val pageListState = rememberLazyListState()
     val context = LocalContext.current
@@ -159,6 +169,41 @@ fun DownloadsScreen(
     fun clearSelection() {
         selecting = false
         selectedGids = emptySet()
+    }
+
+    /** The torrent whose file list the picker is showing, or null when it is closed. */
+    var torrentPickerGid by remember { mutableStateOf<String?>(null) }
+    var torrentPickerFiles by remember { mutableStateOf(listOf<TorrentFile>()) }
+    var torrentPickerReady by remember { mutableStateOf(false) }
+    var torrentPickerName by remember { mutableStateOf("") }
+
+    /**
+     * Opens the file picker for [gid] and polls aria2 until the torrent metadata arrives.
+     *
+     * A magnet link only has a file list after aria2 has fetched the metadata; the task shows
+     * up in the list straight away, so the dialog waits on it instead of blocking the add.
+     */
+    suspend fun openTorrentPicker(gid: String) {
+        torrentPickerGid = gid
+        torrentPickerFiles = emptyList()
+        torrentPickerReady = false
+        torrentPickerName = gid
+        // Give the task a moment to show up in the polled snapshot, then read its files.
+        repeat(60) {
+            if (torrentPickerGid != gid) return
+            val files =
+                withContext(Dispatchers.IO) { runCatching { RunnerEngine.repository.torrentFiles(gid) }.getOrNull() }
+            if (files != null) {
+                torrentPickerFiles = files.files
+                torrentPickerReady = files.selectable
+                if (files.selectable) {
+                    torrentPickerName =
+                        (snapshot.running + snapshot.stopped).firstOrNull { it.gid == gid }?.name ?: gid
+                    return
+                }
+            }
+            delay(1_000)
+        }
     }
 
     // A link shared into Runner from another app: open the dialog with it already filled in.
@@ -273,6 +318,38 @@ fun DownloadsScreen(
         }
     }
 
+    /**
+     * Reads a `.txt` link list or an aria2 input file from a `content://` Uri and adds the
+     * links that are not already in the list (docs/PLAN.md 12.8 "导入/导出").
+     */
+    fun importLinks(uri: Uri) {
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) { PickedFiles.readLinks(context, uri) }
+            when {
+                parsed == null -> snackbarHostState.showSnackbar(context.getString(R.string.import_failed))
+                parsed.isEmpty() -> snackbarHostState.showSnackbar(context.getString(R.string.import_empty))
+                else -> {
+                    val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
+                    val fresh = parsed.filterNot { it in known }
+                    if (fresh.isEmpty()) {
+                        snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
+                    } else {
+                        addWithEngine(fresh.joinToString(" ")) {
+                            fresh.forEach { url -> RunnerEngine.repository.addUri(url) }
+                        }
+                        snackbarHostState.showSnackbar(context.getString(R.string.import_done, fresh.size))
+                    }
+                }
+            }
+        }
+    }
+
+    // Picks a .txt link list or an aria2 input file (docs/PLAN.md 12.8 "导入/导出").
+    val importLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) importLinks(uri)
+        }
+
     // .torrent / Metalink files shared into Runner from another app: queue them straight away.
     LaunchedEffect(pendingFiles) {
         if (pendingFiles.isEmpty()) return@LaunchedEffect
@@ -382,6 +459,26 @@ fun DownloadsScreen(
                         scope.launch(Dispatchers.IO) { targets.forEach { tagStore.setTag(it.gid, value) } }
                     },
                 )
+                TorrentFilesDialog(
+                    show = torrentPickerGid != null,
+                    files = torrentPickerFiles,
+                    metadataReady = torrentPickerReady,
+                    taskName = torrentPickerName,
+                    onDismiss = { torrentPickerGid = null },
+                    onConfirm = { indices ->
+                        val gid = torrentPickerGid ?: return@TorrentFilesDialog
+                        val selectFile = TorrentSelection.selectFileFor(torrentPickerFiles, indices)
+                        torrentPickerGid = null
+                        scope.launch(Dispatchers.IO) {
+                            runCatching {
+                                if (selectFile.isNotEmpty()) {
+                                    RunnerEngine.repository.changeOption(gid, mapOf("select-file" to selectFile))
+                                }
+                                RunnerEngine.repository.removeUnselectedTorrentFiles(gid)
+                            }.onFailure { Log.w(TAG, "select-file failed for $gid", it) }
+                        }
+                    },
+                )
             },
         )
         return
@@ -421,6 +518,20 @@ fun DownloadsScreen(
             )
         },
         actions = {
+            IconButton(onClick = { showWebLinks = true }) {
+                Icon(
+                    imageVector = COUIIcons.Add,
+                    contentDescription = stringResource(R.string.weblinks_button),
+                    tint = COUITheme.colorScheme.labelPrimary,
+                )
+            }
+            IconButton(onClick = { importLauncher.launch(arrayOf("text/*", "application/octet-stream")) }) {
+                Icon(
+                    imageVector = COUIIcons.SelectAll,
+                    contentDescription = stringResource(R.string.import_button),
+                    tint = COUITheme.colorScheme.labelPrimary,
+                )
+            }
             if (snapshot.running.isNotEmpty()) {
                 IconButton(
                     onClick = {
@@ -534,6 +645,46 @@ fun DownloadsScreen(
             }
         },
         overlays = {
+            WebLinksDialog(
+                show = showWebLinks,
+                links = webLinks,
+                fetching = webLinksFetching,
+                failed = webLinksFailed,
+                onDismiss = {
+                    showWebLinks = false
+                    webLinks = null
+                    webLinksFailed = false
+                },
+                onFetch = { url ->
+                    webLinksFetching = true
+                    webLinksFailed = false
+                    webLinks = null
+                    scope.launch {
+                        val found =
+                            withContext(Dispatchers.IO) {
+                                runCatching { WebPages.fetchLinks(url) }.getOrNull()
+                            }
+                        webLinksFetching = false
+                        webLinksFailed = found == null
+                        webLinks = found
+                    }
+                },
+                onAdd = { links ->
+                    showWebLinks = false
+                    webLinks = null
+                    val known = (snapshot.running + snapshot.stopped).map { it.uri }.toSet()
+                    val fresh = links.filterNot { it in known }
+                    if (fresh.isEmpty()) {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(context.getString(R.string.add_duplicate))
+                        }
+                    } else {
+                        addWithEngine(fresh.joinToString(" ")) {
+                            fresh.forEach { url -> RunnerEngine.repository.addUri(url) }
+                        }
+                    }
+                },
+            )
             AddTaskDialog(
                 show = showAddDialog,
                 onDismiss = {
@@ -554,7 +705,16 @@ fun DownloadsScreen(
                     } else {
                         addWithEngine(fresh.joinToString(" ")) {
                             // One addUri per link: several URIs in one call are mirrors of one file.
-                            fresh.forEach { url -> RunnerEngine.repository.addUri(url, options) }
+                            val magnetGid =
+                                fresh
+                                    .firstOrNull { TorrentSelection.isMagnet(it) }
+                                    ?.let { url -> RunnerEngine.repository.addUri(url, options) }
+                            fresh.filterNot { TorrentSelection.isMagnet(it) }.forEach { url ->
+                                RunnerEngine.repository.addUri(url, options)
+                            }
+                            // A magnet link's files are unknown until aria2 fetches the metadata;
+                            // open the picker on the task and wait for it.
+                            if (magnetGid != null) scope.launch { openTorrentPicker(magnetGid) }
                         }
                     }
                 },
@@ -588,6 +748,28 @@ fun DownloadsScreen(
                         targets.forEach { tagStore.setTag(it.gid, value) }
                     }
                     clearSelection()
+                },
+            )
+            TorrentFilesDialog(
+                show = torrentPickerGid != null,
+                files = torrentPickerFiles,
+                metadataReady = torrentPickerReady,
+                taskName = torrentPickerName,
+                onDismiss = { torrentPickerGid = null },
+                onConfirm = { indices ->
+                    val gid = torrentPickerGid ?: return@TorrentFilesDialog
+                    val selectFile = TorrentSelection.selectFileFor(torrentPickerFiles, indices)
+                    torrentPickerGid = null
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            if (selectFile.isNotEmpty()) {
+                                RunnerEngine.repository.changeOption(gid, mapOf("select-file" to selectFile))
+                            }
+                            // The rest of the torrent's files stay behind as empty placeholders
+                            // unless aria2 is told to delete them.
+                            RunnerEngine.repository.removeUnselectedTorrentFiles(gid)
+                        }.onFailure { Log.w(TAG, "select-file failed for $gid", it) }
+                    }
                 },
             )
             OverlaySingleChoiceDialog(
